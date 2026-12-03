@@ -1,0 +1,261 @@
+-- =====================================================================
+-- CUARTO OSCURO · base de datos (Supabase)
+-- Pegar entero en Supabase → SQL Editor → Run. Se puede correr de nuevo sin romper nada.
+-- Todas las reglas viven acá, en el servidor: nadie las puede saltear desde el teléfono.
+-- =====================================================================
+
+create extension if not exists pgcrypto with schema extensions;
+
+-- ---------- Tablas ----------
+create table if not exists public.events (
+  slug        text primary key,
+  formato     text not null default 'boda' check (formato in ('boda','fiesta')),
+  nombre      text not null,
+  fecha       date not null,
+  hora_inicio time not null default '19:00',
+  hora_fin    time not null default '06:00',
+  tz          text not null default 'America/Asuncion',
+  max_fotos   int  not null default 5 check (max_fotos between 1 and 36),
+  modo        text not null default 'foto' check (modo in ('foto','junto')),
+  horas       numeric not null default 3 check (horas between 0 and 48),
+  lab         timestamp,                       -- hora local en que abre el laboratorio (modo 'junto')
+  veladas     boolean not null default true,
+  misiones    text[] not null default '{}',
+  created_at  timestamptz not null default now()
+);
+
+create table if not exists public.guests (
+  guest_id   text not null check (length(guest_id) between 6 and 40),
+  evento     text not null references public.events(slug) on delete cascade,
+  name       text not null check (length(name) between 1 and 40),
+  email      text not null check (email ~* '^[^@\s]+@[^@\s]+\.[^@\s]{2,}$'),
+  lado       text check (lado in ('a','b')),
+  mision     text,
+  created_at timestamptz not null default now(),
+  mailed_at  timestamptz,
+  primary key (evento, guest_id)
+);
+
+create table if not exists public.photos (
+  id          text primary key check (length(id) between 6 and 40),
+  evento      text not null references public.events(slug) on delete cascade,
+  guest_id    text not null,
+  path        text not null unique,
+  velada      boolean not null default false,
+  mision_foto boolean not null default false,
+  taken_at    timestamptz not null default now(),
+  ready_at    timestamptz not null,
+  foreign key (evento, guest_id) references public.guests(evento, guest_id) on delete cascade
+);
+create index if not exists photos_evento_idx on public.photos(evento, taken_at);
+
+-- Ajustes privados: clave de admin, Resend, dirección del sitio. Nadie desde afuera los puede leer.
+create table if not exists public.settings (key text primary key, value text not null);
+
+alter table public.events   enable row level security;
+alter table public.guests   enable row level security;
+alter table public.photos   enable row level security;
+alter table public.settings enable row level security;
+-- Sin políticas: el público no lee ni escribe tablas directo. Todo pasa por las funciones de abajo.
+
+-- ---------- Horario del evento ----------
+create or replace function public.ev_start(e public.events) returns timestamptz
+language sql stable as $$ select (e.fecha + e.hora_inicio) at time zone e.tz $$;
+
+create or replace function public.ev_end(e public.events) returns timestamptz
+language sql stable as $$
+  select ((e.fecha + e.hora_fin) + case when e.hora_fin <= e.hora_inicio then interval '1 day' else interval '0' end) at time zone e.tz
+$$;
+
+create or replace function public.ev_json(e public.events) returns jsonb
+language sql stable as $$
+  select jsonb_build_object(
+    'slug', e.slug, 'formato', e.formato, 'novios', e.nombre, 'fecha', e.fecha,
+    'inicio', to_char(e.hora_inicio,'HH24:MI'), 'fin', to_char(e.hora_fin,'HH24:MI'),
+    'start', public.ev_start(e), 'end', public.ev_end(e),
+    'maxFotos', e.max_fotos, 'modo', e.modo, 'horas', e.horas,
+    'lab', case when e.lab is null then null else to_char(e.lab,'YYYY-MM-DD"T"HH24:MI') end,
+    'labTs', case when e.lab is null then null else e.lab at time zone e.tz end,
+    'veladas', e.veladas, 'misiones', to_jsonb(e.misiones))
+$$;
+
+-- ---------- Invitados ----------
+create or replace function public.get_event(p_slug text) returns jsonb
+language sql stable security definer set search_path = public as $$
+  select case when e.slug is null then null else public.ev_json(e) || jsonb_build_object('now', now()) end
+  from (select 1) x left join public.events e on e.slug = p_slug
+$$;
+
+-- Registro único por teléfono y evento: una vez hecho, no se puede cambiar.
+create or replace function public.register_guest(p_slug text, p_guest text, p_name text, p_email text, p_lado text, p_mision text)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare e public.events; g public.guests;
+begin
+  select * into e from public.events where slug = p_slug;
+  if not found then raise exception 'evento_inexistente'; end if;
+  if now() not between public.ev_start(e) and public.ev_end(e) then raise exception 'fuera_de_horario'; end if;
+  insert into public.guests(guest_id, evento, name, email, lado, mision)
+  values (p_guest, p_slug, left(trim(p_name),40), lower(trim(p_email)), case when e.formato='boda' then p_lado end, left(p_mision,120))
+  on conflict (evento, guest_id) do nothing;
+  select * into g from public.guests where evento = p_slug and guest_id = p_guest;
+  return jsonb_build_object('name', g.name, 'email', g.email, 'lado', g.lado, 'mision', g.mision);
+end $$;
+
+-- Registra una foto ya subida. Controla horario, límite de fotos y misión única.
+create or replace function public.add_photo(p_slug text, p_guest text, p_id text, p_velada boolean, p_mision_foto boolean)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare e public.events; n int; ready timestamptz; path text := p_slug || '/' || p_guest || '/' || p_id || '.jpg';
+begin
+  select * into e from public.events where slug = p_slug for update;
+  if not found then raise exception 'evento_inexistente'; end if;
+  if now() not between public.ev_start(e) and public.ev_end(e) then raise exception 'fuera_de_horario'; end if;
+  if not exists (select 1 from public.guests where evento = p_slug and guest_id = p_guest) then raise exception 'sin_registro'; end if;
+  select count(*) into n from public.photos where evento = p_slug and guest_id = p_guest;
+  if n >= e.max_fotos then raise exception 'rollo_terminado'; end if;
+  if p_mision_foto and exists (select 1 from public.photos where evento = p_slug and guest_id = p_guest and mision_foto) then
+    p_mision_foto := false;
+  end if;
+  ready := case when e.modo = 'junto' and e.lab is not null then e.lab at time zone e.tz
+                else now() + make_interval(secs => e.horas * 3600) end;
+  insert into public.photos(id, evento, guest_id, path, velada, mision_foto, ready_at)
+  values (p_id, p_slug, p_guest, path, coalesce(p_velada,false), coalesce(p_mision_foto,false), ready);
+  return jsonb_build_object('id', p_id, 'path', path, 'ready_at', ready, 'taken_at', now());
+end $$;
+
+-- Lista del evento. Lo que todavía está en el cuarto oscuro no muestra su archivo ni si salió velada.
+create or replace function public.list_photos(p_slug text) returns jsonb
+language sql stable security definer set search_path = public as $$
+  select coalesce(jsonb_agg(jsonb_build_object(
+    'id', p.id, 'guest_id', p.guest_id, 'guest_name', g.name, 'lado', g.lado,
+    'taken_at', p.taken_at, 'ready_at', p.ready_at,
+    'ready', p.ready_at <= now(),
+    'path',        case when p.ready_at <= now() then p.path end,
+    'velada',      case when p.ready_at <= now() then p.velada end,
+    'mision_foto', case when p.ready_at <= now() then p.mision_foto end,
+    'mision',      case when p.ready_at <= now() and p.mision_foto then g.mision end
+  ) order by p.taken_at), '[]'::jsonb)
+  from public.photos p join public.guests g on g.evento = p.evento and g.guest_id = p.guest_id
+  where p.evento = p_slug
+$$;
+
+-- ---------- Administrador (con clave) ----------
+create or replace function public.is_admin(p_key text) returns boolean
+language sql stable security definer set search_path = public, extensions as $$
+  select exists (select 1 from public.settings where key = 'admin_hash' and value = extensions.crypt(coalesce(p_key,''), value))
+$$;
+
+create or replace function public.admin_list(p_key text) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if not public.is_admin(p_key) then raise exception 'clave_incorrecta'; end if;
+  return coalesce((select jsonb_agg(public.ev_json(e) || jsonb_build_object(
+      'fotos',     (select count(*) from public.photos p where p.evento = e.slug),
+      'invitados', (select count(*) from public.guests g where g.evento = e.slug),
+      'now', now()) order by e.fecha desc) from public.events e), '[]'::jsonb);
+end $$;
+
+create or replace function public.admin_create_event(p_key text, p_ev jsonb) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare v_slug text; base text;
+begin
+  if not public.is_admin(p_key) then raise exception 'clave_incorrecta'; end if;
+  base := trim(both '-' from regexp_replace(lower(translate(p_ev->>'novios','áéíóúüñÁÉÍÓÚÜÑ&','aeiouunaeiouun ')), '[^a-z0-9]+', '-', 'g'));
+  v_slug := left(base, 30) || '-' || to_char((p_ev->>'fecha')::date, 'YYMMDD') || '-' || substr(md5(random()::text), 1, 4);
+  insert into public.events(slug, formato, nombre, fecha, hora_inicio, hora_fin, max_fotos, modo, horas, lab, veladas, misiones)
+  values (v_slug, coalesce(p_ev->>'formato','boda'), p_ev->>'novios', (p_ev->>'fecha')::date,
+          (p_ev->>'inicio')::time, (p_ev->>'fin')::time, coalesce((p_ev->>'maxFotos')::int, 5),
+          coalesce(p_ev->>'modo','foto'), coalesce((p_ev->>'horas')::numeric, 3),
+          nullif(p_ev->>'lab','')::timestamp, coalesce((p_ev->>'veladas')::boolean, true),
+          coalesce(array(select jsonb_array_elements_text(p_ev->'misiones')), '{}'));
+  return (select public.ev_json(e) from public.events e where e.slug = v_slug);
+end $$;
+
+create or replace function public.admin_delete_event(p_key text, p_slug text) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_admin(p_key) then raise exception 'clave_incorrecta'; end if;
+  delete from public.events where slug = p_slug;   -- borra invitados y fotos del evento (los archivos quedan en Storage)
+end $$;
+
+revoke all on function public.ev_start(public.events), public.ev_end(public.events), public.ev_json(public.events) from public;
+grant execute on function public.get_event(text), public.register_guest(text,text,text,text,text,text),
+  public.add_photo(text,text,text,boolean,boolean), public.list_photos(text),
+  public.admin_list(text), public.admin_create_event(text,jsonb), public.admin_delete_event(text,text)
+  to anon, authenticated;
+revoke execute on function public.is_admin(text) from anon, authenticated, public;
+
+-- ---------- Storage: fotos privadas ----------
+-- Chequeos que usan las reglas de Storage (corren con permisos propios para leer las tablas privadas)
+create or replace function public.co_can_upload(p_name text) returns boolean
+language sql stable security definer set search_path = public, storage as $$
+  select exists (select 1 from public.events e
+                 where e.slug = (storage.foldername(p_name))[1]
+                   and now() between public.ev_start(e) and public.ev_end(e))
+     and exists (select 1 from public.guests g
+                 where g.evento = (storage.foldername(p_name))[1] and g.guest_id = (storage.foldername(p_name))[2])
+     and (select count(*) from public.photos p
+          where p.evento = (storage.foldername(p_name))[1] and p.guest_id = (storage.foldername(p_name))[2])
+         < (select e.max_fotos from public.events e where e.slug = (storage.foldername(p_name))[1])
+$$;
+create or replace function public.co_can_view(p_name text) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.photos p where p.path = p_name and p.ready_at <= now())
+$$;
+grant execute on function public.co_can_upload(text), public.co_can_view(text) to anon, authenticated;
+
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('fotos', 'fotos', false, 8388608, array['image/jpeg'])
+on conflict (id) do update set public = false, file_size_limit = 8388608, allowed_mime_types = array['image/jpeg'];
+
+drop policy if exists "co_subir_fotos" on storage.objects;
+drop policy if exists "co_ver_reveladas" on storage.objects;
+-- Subir: sólo a la carpeta de un evento que está en horario, y sólo un invitado registrado.
+create policy "co_subir_fotos" on storage.objects for insert to anon, authenticated
+with check (bucket_id = 'fotos' and public.co_can_upload(name));
+-- Ver: sólo fotos ya reveladas. Lo que está en el cuarto oscuro no se puede abrir de ninguna forma.
+create policy "co_ver_reveladas" on storage.objects for select to anon, authenticated
+using (bucket_id = 'fotos' and public.co_can_view(name));
+
+-- ---------- Mails: uno por invitado cuando se revela su rollo ----------
+create extension if not exists pg_net;
+create extension if not exists pg_cron;
+
+create or replace function public.send_mails() returns int
+language plpgsql security definer set search_path = public as $$
+declare r record; k text; site text; sender text; n int := 0; body text;
+begin
+  select value into k from public.settings where key = 'resend_key';
+  select value into site from public.settings where key = 'site_url';
+  select value into sender from public.settings where key = 'mail_from';
+  if k is null or site is null or sender is null then return 0; end if;
+  for r in
+    select g.evento, g.guest_id, g.name, g.email, e.nombre, e.formato, count(p.*) as fotos, max(p.taken_at) as ultima
+    from public.guests g
+    join public.events e on e.slug = g.evento
+    join public.photos p on p.evento = g.evento and p.guest_id = g.guest_id
+    group by g.evento, g.guest_id, g.name, g.email, g.mailed_at, e.nombre, e.formato
+    having max(p.ready_at) <= now() and (g.mailed_at is null or g.mailed_at < max(p.taken_at))
+    limit 50
+  loop
+    body := format(
+      '<div style="font-family:Georgia,serif;background:#2a0c16;color:#f8e6e2;padding:32px;border-radius:16px;max-width:520px">'
+      || '<p style="font-family:monospace;color:#ff8a2a;letter-spacing:2px;margin:0">CUARTO OSCURO</p>'
+      || '<h1 style="font-weight:400;font-size:30px;margin:12px 0">%s, tus fotos salieron del cuarto oscuro.</h1>'
+      || '<p style="font-family:Arial,sans-serif;font-size:16px;line-height:1.5">Se revelaron tus %s %s de <b>%s</b>. Ahí están, junto a las de todos los invitados.</p>'
+      || '<p><a href="%s/#%s" style="display:inline-block;background:#f8e6e2;color:#2a0c16;padding:14px 22px;border-radius:12px;text-decoration:none;font-family:Arial,sans-serif;font-weight:bold">Ver el álbum</a></p>'
+      || '</div>',
+      r.name, r.fotos, case when r.fotos = 1 then 'foto' else 'fotos' end, r.nombre, site, r.evento);
+    perform net.http_post(
+      url := 'https://api.resend.com/emails',
+      headers := jsonb_build_object('Authorization', 'Bearer ' || k, 'Content-Type', 'application/json'),
+      body := jsonb_build_object('from', sender, 'to', jsonb_build_array(r.email),
+                                 'subject', 'Tus fotos de ' || r.nombre || ' ya se revelaron', 'html', body));
+    update public.guests set mailed_at = now() where evento = r.evento and guest_id = r.guest_id;
+    n := n + 1;
+  end loop;
+  return n;
+end $$;
+revoke execute on function public.send_mails() from anon, authenticated, public;
+
+select cron.unschedule('cuarto-oscuro-mails') where exists (select 1 from cron.job where jobname = 'cuarto-oscuro-mails');
+select cron.schedule('cuarto-oscuro-mails', '*/10 * * * *', 'select public.send_mails()');

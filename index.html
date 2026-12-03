@@ -272,6 +272,11 @@ body.galmode main{display:none}
 .gfoot{margin:0;color:#aaa;font:500 11px "DM Sans",sans-serif;letter-spacing:.2em;text-transform:uppercase;text-align:center}
 .box .bnav{position:absolute;top:50%;transform:translateY(-50%);width:48px;height:64px;border:0;background:#ffffff14;color:#fff;font-size:28px;cursor:pointer;border-radius:8px}
 .box .bnav:hover{background:#ffffff2a}#boxPrev{left:8px}#boxNext{right:8px}
+.proc{position:fixed;inset:0;z-index:19;display:none;place-items:center;background:#12040ad9}
+.proc.on{display:grid}
+.procin{display:grid;justify-items:center;gap:16px;color:#ffd9cf;font:15px "Share Tech Mono",monospace;text-align:center;padding:24px}
+.procspin{width:64px;height:64px;border-radius:50%;background:radial-gradient(circle,#2a0610 0 18%,transparent 19%),repeating-conic-gradient(#e8d6cc 0 16deg,#6a3a48 16deg 60deg);animation:spin 1s linear infinite;box-shadow:0 0 30px #ff6a3d55}
+@media (prefers-reduced-motion:reduce){.procspin{animation:none}}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -456,6 +461,7 @@ body.galmode main{display:none}
 <div class="box" id="box" role="dialog" aria-modal="true"><button class="bnav" id="boxPrev" aria-label="Foto anterior" hidden>‹</button><button class="bnav" id="boxNext" aria-label="Foto siguiente" hidden>›</button><div><img id="boxImg" alt=""><p id="boxCap"></p><p id="boxTags" class="tags" style="justify-content:center"></p><button class="btn" id="boxDl" hidden>Descargar foto</button><button class="btn" id="boxClose">Cerrar</button></div></div>
 <div class="toast" id="toast" role="status"></div>
 <div class="whiteout" id="whiteout"></div>
+<div class="proc" id="proc" role="status" aria-live="polite"><div class="procin"><div class="procspin" aria-hidden="true"></div><p id="procTxt">Revelando tu foto…</p></div></div>
 <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetT">
   <div class="panel">
     <h2 id="sheetT">¿Con qué película?</h2>
@@ -2969,8 +2975,15 @@ const Demo = {
   // Copia local (IndexedDB). En iPhone Safari puede cerrar la conexión al abrir la cámara o pasar a segundo plano:
   // se reabre sola y, si igual falla, se sigue sin copia local (nunca frena una foto).
   db: null, mem: [],
+  broken: false,
   async open(){
     if(this.db) return this.db;
+    if(this.broken) return null;
+    const got = await Promise.race([this._open(), new Promise(ok=>setTimeout(()=>ok("timeout"), 1500))]);
+    if(got === "timeout"){ this.broken = true; return null; }   // iPhone: si no responde, se sigue sin memoria local
+    return got;
+  },
+  async _open(){
     this.db = await new Promise(ok=>{ try{ const r = indexedDB.open("rollo-boda",1);
       r.onupgradeneeded = ()=>r.result.createObjectStore("f",{keyPath:"id"});
       r.onsuccess = ()=>{ const db = r.result; db.onclose = ()=>{ if(this.db===db) this.db = null; }; db.onversionchange = ()=>{ db.close(); if(this.db===db) this.db = null; }; ok(db); };
@@ -2978,6 +2991,11 @@ const Demo = {
     return this.db;
   },
   async run(mode, work, fallback){
+    const res = await Promise.race([this._run(mode, work, fallback), new Promise(ok=>setTimeout(()=>ok("__timeout"), 2500))]);
+    if(res === "__timeout"){ this.broken = true; this.db = null; return fallback(); }
+    return res;
+  },
+  async _run(mode, work, fallback){
     for(let intento=0; intento<2; intento++){
       const db = await this.open(); if(!db) return fallback();
       try{ return await new Promise((ok,ko)=>{ const t = db.transaction("f", mode); const res = work(t.objectStore("f"));
@@ -3273,22 +3291,24 @@ async function handle(file){
   if(busy) return;
   const mine = photos.filter(p=>p.guest_id===guest.id).length;
   if(mine >= CONFIG.maxFotos){ toast(`Ya usaste tus ${CONFIG.maxFotos} fotos`); return; }
-  busy = true; $("dev").classList.add("on"); $("devTxt").textContent = "Revelando…";
+  busy = true; $("proc").classList.add("on"); $("procTxt").textContent = "Revelando tu foto…";
+  const unstick = setTimeout(()=>{ busy = false; $("proc").classList.remove("on"); }, 60000);   // nunca queda trabada
   try{
     const when = new Date(file.lastModified || Date.now());
     const velada = CONFIG.veladas && Math.random() < .08;   // ~1 de cada 12, nadie sabe cuál hasta revelar
     const misionFoto = !$("misOpt").hidden && $("misChk").checked;
     const blob = await develop(file, film, when, velada, misionFoto ? missionFor(CONFIG.evento) : "");
     const row = {id: Date.now().toString(36)+Math.random().toString(36).slice(2,10), evento:CONFIG.evento, guest_id:guest.id, guest_name:guest.name, mesa:guest.mesa, ts:when.getTime(), velada, lado:guest.lado, mision:missionFor(CONFIG.evento), misionFoto};
+    $("procTxt").textContent = "Subiendo al cuarto oscuro…";
     if(LIVE) await Live.add(row, blob); else await Demo.add({...row, blob});
     const n = photos.filter(p=>p.guest_id===guest.id).length + 1;
     $("devTxt").textContent = `¡Clic! Foto ${n} de ${CONFIG.maxFotos} · ${stampFull(when)}`;
     $("devSub").textContent = `Está en el cuarto oscuro. Se revela ${hmw(readyAt({ts:when.getTime()}))} y te llega a ${guest.email}.`;
-    justShot = true; await refresh(); justShot = false;
+    justShot = true; await Promise.race([refresh(), new Promise(ok=>setTimeout(ok, 8000))]); justShot = false;
     window.scrollTo({top:0, behavior:"smooth"});   // que se vea el negativo imprimiéndose en el rollo
     toast(`¡Clic! Foto ${n} de ${CONFIG.maxFotos} al cuarto oscuro · sale ${hmw(readyAt({ts:when.getTime()}))}`);
-  }catch(err){ toast(err.message || "No se pudo revelar la foto"); $("dev").classList.remove("on"); }
-  busy = false;
+  }catch(err){ toast(err.message || "No se pudo revelar la foto"); }
+  finally{ clearTimeout(unstick); busy = false; $("proc").classList.remove("on"); }
 }
 $("shot").addEventListener("change", onFile);
 

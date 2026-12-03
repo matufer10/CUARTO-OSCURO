@@ -377,7 +377,7 @@ body.galmode main{display:none}
         <button class="flip" id="flip" aria-label="Cambiar de cámara">↺</button></div>
       <button class="btn" id="snap" hidden>Disparar</button>
       <button class="btn ghost" id="camX" hidden>Cancelar</button>
-      <p class="small muted" style="margin:0;text-align:center">Sólo fotos sacadas en el momento: no se puede cargar desde la galería.</p>
+      <p class="small muted" style="margin:0;text-align:center">Se abre la cámara de tu teléfono. La foto va directo al rollo: no se guarda en tu galería.</p>
     </div>
     <div class="dev" id="dev" hidden>
       <p class="stamp" id="devTxt" style="margin:0">Revelando…</p>
@@ -2767,7 +2767,8 @@ var qrcode = function() {
 const CONFIG = {
   // datos del evento activo: se cargan desde el QR (cada evento tiene los suyos)
   evento: "", novios: "", fecha: "", horasRevelado: 3, maxFotos: 5,
-  visor: false,                      // false = se dispara a ciegas, como una descartable
+  visor: false,                      // (sólo cámara propia) false = se dispara a ciegas
+  camaraNativa: true,                // true = se abre la cámara del teléfono; la foto vuelve a la página y no queda en la galería
   BASE_URL: location.origin + location.pathname,   // link al que apunta cada QR (+ #evento)
   // ===== Supabase: Project Settings → API =====
   SUPABASE_URL: "https://yaawrjpgtcpjwrofquvd.supabase.co",
@@ -3002,19 +3003,28 @@ async function api(fn, args){
 }
 const signed = {};   // ruta -> {url, exp}: se firma una vez y se reutiliza (las fotos no se vuelven a bajar)
 const localUrl = {};
+async function miniOf(blob){   // versión de 64 px: alcanza para el negativo borroso del rollo, no deja ver la foto
+  const b = await createImageBitmap(blob); const w = 64, h = Math.max(1, Math.round(b.height * w / b.width));
+  const c = document.createElement("canvas"); c.width = w; c.height = h; c.getContext("2d").drawImage(b, 0, 0, w, h);
+  return await new Promise(ok=>c.toBlob(ok, "image/jpeg", .7));
+}
 const Live = {
   async list(){
     const rows = await api("list_photos", {p_slug: CONFIG.evento});
-    const need = rows.filter(r=>r.path && !(signed[r.path] && signed[r.path].exp > Date.now()+60e3)).map(r=>r.path);
+    let mine = []; try{ mine = await Demo.list(); }catch(e){}   // copia local de mis propias fotos (para ver mis negativos en el rollo)
+    const local = {}; mine.forEach(m=>{ local[m.id] = m; });
+    const miniOf = r => `${CONFIG.evento}/${r.guest_id}/${r.id}_mini.jpg`;
+    const want = rows.filter(r=>r.path).map(r=>r.path)
+      .concat(rows.filter(r=>!r.path && r.guest_id===guest.id && !local[r.id]).map(miniOf));   // mis negativos guardados en el servidor
+    const need = want.filter(x=>!(signed[x] && signed[x].exp > Date.now()+60e3));
     for(let k=0;k<need.length;k+=100){
       const res = await fetch(`${CONFIG.SUPABASE_URL}/storage/v1/object/sign/fotos`, {method:"POST", headers:{...H(),"Content-Type":"application/json"}, body:JSON.stringify({expiresIn:21600, paths:need.slice(k,k+100)})});
       if(res.ok) (await res.json()).forEach(x=>{ if(x.signedURL) signed[x.path] = {url:`${CONFIG.SUPABASE_URL}/storage/v1${x.signedURL}`, exp:Date.now()+21600e3}; });
     }
-    let mine = []; try{ mine = await Demo.list(); }catch(e){}   // copia local de mis propias fotos (para ver mis negativos en el rollo)
-    const local = {}; mine.forEach(m=>{ local[m.id] = m; });
     return rows.map(r=>{
       let url = r.path && signed[r.path] ? signed[r.path].url : "";
       if(!url && local[r.id]){ url = localUrl[r.id] ||= URL.createObjectURL(local[r.id].blob); }
+      if(!url && r.guest_id===guest.id && signed[miniOf(r)]) url = signed[miniOf(r)].url;
       return {id:r.id, evento:CONFIG.evento, guest_id:r.guest_id, guest_name:r.guest_name, lado:r.lado, ts:Date.parse(r.taken_at), readyTs:Date.parse(r.ready_at),
         srvReady:!!r.ready, velada:!!r.velada, misionFoto:!!r.mision_foto || !!(local[r.id] && local[r.id].misionFoto), portada:!!r.portada, mision:r.mision || (local[r.id] && local[r.id].misionFoto ? local[r.id].mision : ""), url, blob: local[r.id] && local[r.id].blob};
     });
@@ -3025,6 +3035,8 @@ const Live = {
     try{ up = await fetch(`${CONFIG.SUPABASE_URL}/storage/v1/object/fotos/${path}`, {method:"POST", headers:{...H(),"Content-Type":"image/jpeg","x-upsert":"false"}, body:blob}); }
     catch(e){ throw new Error("Sin conexión: la foto no se subió. Probá de nuevo."); }
     if(!up.ok) throw new Error(up.status===403 || up.status===400 ? "El rollo está cerrado o ya usaste tus fotos" : "No se pudo subir la foto");
+    try{ const mini = await miniOf(blob);   // negativo mínimo: para verlo en el rollo desde cualquier navegador
+      await fetch(`${CONFIG.SUPABASE_URL}/storage/v1/object/fotos/${CONFIG.evento}/${row.guest_id}/${row.id}_mini.jpg`, {method:"POST", headers:{...H(),"Content-Type":"image/jpeg"}, body:mini}); }catch(e){}
     const res = await api("add_photo", {p_slug:CONFIG.evento, p_guest:row.guest_id, p_id:row.id, p_velada:row.velada, p_mision_foto:row.misionFoto});
     try{ await Demo.add({...row, blob, ts:Date.parse(res.taken_at), readyTs:Date.parse(res.ready_at)}); }catch(e){}
   }
@@ -3171,6 +3183,7 @@ $("startBtn").addEventListener("click", async ()=>{
     }catch(e){ b.disabled = false; toast(e.message); return; }
     b.disabled = false;
     // si este teléfono ya estaba registrado, valen los datos guardados en el servidor
+    if(n2.guest_id && n2.guest_id !== guest.id){ guest.id = n2.guest_id; store("gid-" + CONFIG.evento, guest.id); await refresh(); }
     store("mis-" + CONFIG.evento, n2.mision || ""); store("portada-" + CONFIG.evento, n2.portada ? "1" : "");
     guest.name = n2.name; guest.email = n2.email; if(n2.lado){ guest.lado = n2.lado; store("glado", n2.lado); }
     store("gname", guest.name); store("gmail", guest.email);
@@ -3182,7 +3195,7 @@ function enterCam(){
   $("mailLine").innerHTML = `Tus fotos te llegan a <b>${esc(guest.email)}</b>`;
   $("cHello").textContent = `Hola, ${guest.name}` + (isBoda() ? ` · Equipo ${guest.lado==="a" ? sides().a : sides().b}` : "");
   $("misTxt").textContent = missionFor(CONFIG.evento); $("mission").hidden = false; paintMission();
-  show("cam"); startCam();
+  show("cam"); if(!CONFIG.camaraNativa) startCam();
 }
 $("tCam").addEventListener("click", ()=>show("cam"));
 $("tAlbum").addEventListener("click", ()=>show("album"));
@@ -3241,6 +3254,7 @@ async function onFile(e){
   await handle(file);
 }
 async function handle(file){
+  if(CONFIG.camaraNativa){ try{ shutter(); }catch(e){} const w = $("whiteout"); w.classList.remove("go"); void w.offsetWidth; w.classList.add("go"); }
   if(busy) return;
   const mine = photos.filter(p=>p.guest_id===guest.id).length;
   if(mine >= CONFIG.maxFotos){ toast(`Ya usaste tus ${CONFIG.maxFotos} fotos`); return; }
@@ -3362,10 +3376,18 @@ async function route(){
   const ev = await loadEvent(h);
   if(!ev) return gate(null);
   applyEvent(ev);
+  guest.id = store("gid-" + ev.slug) || store("gid") || guest.id;   // en este evento, el invitado puede ser el de otro navegador (mismo mail)
   const st = statusOf(ev);
   if(st !== "live" && !forced[ev.slug]) return gate(ev, st);
   await refresh();
-  if(store("reg-" + ev.slug) && guest.name && guest.email && (guest.lado || !isBoda())) enterCam(); else show("welcome");
+  if(store("reg-" + ev.slug) && guest.name && guest.email && (guest.lado || !isBoda())){
+    if(LIVE){ try{   // sincroniza la identidad: si con este mail ya hay un rollo (otro navegador), se usa ese
+      const g = await api("register_guest", {p_slug:ev.slug, p_guest:guest.id, p_name:guest.name, p_email:guest.email, p_lado:guest.lado || null, p_mision:missionFor(ev.slug)});
+      if(g.guest_id && g.guest_id !== guest.id){ guest.id = g.guest_id; store("gid-" + ev.slug, guest.id); await refresh(); }
+      store("mis-" + ev.slug, g.mision || ""); store("portada-" + ev.slug, g.portada ? "1" : "");
+    }catch(e){} }
+    enterCam();
+  } else show("welcome");
 }
 function gate(ev, st){
   $("gForce").hidden = !ev || LIVE || st==="done";

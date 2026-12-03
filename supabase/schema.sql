@@ -296,3 +296,32 @@ language sql stable security definer set search_path = public as $$
   from public.photos p join public.guests g on g.evento = p.evento and g.guest_id = p.guest_id
   where p.evento = p_slug
 $$;
+
+create or replace function public.register_guest(p_slug text, p_guest text, p_name text, p_email text, p_lado text, p_mision text)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare e public.events; g public.guests; n int; es_portada boolean;
+begin
+  select * into e from public.events where slug = p_slug for update;
+  if not found then raise exception 'evento_inexistente'; end if;
+  if now() not between public.ev_start(e) and public.ev_end(e) then raise exception 'fuera_de_horario'; end if;
+  -- el mail identifica al invitado en el evento: mismo mail desde otro navegador = mismo rollo
+  select * into g from public.guests where evento = p_slug and email = lower(trim(p_email)) order by created_at limit 1;
+  if not found then
+    select * into g from public.guests where evento = p_slug and guest_id = p_guest;
+  end if;
+  if not found then
+    select count(*) into n from public.guests where evento = p_slug;
+    es_portada := (n + 1 >= e.portada_n) and not exists (select 1 from public.guests where evento = p_slug and portada);
+    insert into public.guests(guest_id, evento, name, email, lado, mision, portada)
+    values (p_guest, p_slug, left(trim(p_name),40), lower(trim(p_email)), case when e.formato='boda' then p_lado end,
+            case when es_portada then 'La portada del álbum' else left(p_mision,120) end, es_portada)
+    returning * into g;
+  end if;
+  return jsonb_build_object('guest_id', g.guest_id, 'name', g.name, 'email', g.email, 'lado', g.lado, 'mision', g.mision, 'portada', g.portada);
+end $$;
+
+create or replace function public.co_can_view(p_name text) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.photos p where p.path = p_name and p.ready_at <= now())
+      or (p_name like '%\_mini.jpg' and exists (select 1 from public.photos p where p.path = replace(p_name, '_mini.jpg', '.jpg')))
+$$;

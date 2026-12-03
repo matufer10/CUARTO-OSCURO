@@ -2681,8 +2681,8 @@ const CONFIG = {
   visor: false,                      // false = se dispara a ciegas, como una descartable
   BASE_URL: location.origin + location.pathname,   // link al que apunta cada QR (+ #evento)
   // ===== Supabase: Project Settings → API =====
-  SUPABASE_URL: "PEGAR_PROJECT_URL",
-  SUPABASE_KEY: "PEGAR_ANON_PUBLIC_KEY"
+  SUPABASE_URL: "https://yaawrjpgtcpjwrofquvd.supabase.co",
+  SUPABASE_KEY: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InlhYXdyanBndGNwandyb2ZxdXZkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYzMjI0ODIsImV4cCI6MjExMTg5ODQ4Mn0.sg8Yp8nmxT2ioYJdTqQPRxUYT0vX1IAiDi6SuNXINN0"
 };
 const LIVE = /^https:\/\//.test(CONFIG.SUPABASE_URL) && !CONFIG.SUPABASE_KEY.startsWith("PEGAR");
 

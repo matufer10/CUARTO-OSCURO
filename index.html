@@ -138,7 +138,10 @@ select,input[type=datetime-local],input[type=date],input[type=time],input[type=n
 .tag.m{background:#2a0b14;color:#ffb08a}
 .check input{width:22px;height:22px;flex:none;accent-color:var(--wine);margin-top:1px}
 .mission{background:var(--ink);color:var(--bg);border-radius:16px;padding:14px 16px;display:grid;gap:4px}
-.mission .stamp{margin:0}.mission p{margin:0}.mission b{font:400 22px/1.15 "DM Serif Display",serif}
+.mission .stamp{margin:0}
+.mission.portada{background:linear-gradient(135deg,#ff8a2a,#c2410c 55%,#6d1830);color:#fff8f0;box-shadow:0 10px 30px #c2410c55}
+.mission.portada .stamp{color:#fff3e0!important;letter-spacing:.08em}
+.mission.portada b{font-size:28px}.mission p{margin:0}.mission b{font:400 22px/1.15 "DM Serif Display",serif}
 .rolltxt.last b{color:var(--acc)}.rolltxt.last span{color:var(--acc);font-weight:700}
 .panel.last h2{color:var(--acc)}
 .lados{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
@@ -230,6 +233,7 @@ body.galmode main{display:none}
 .gkick{margin:0;font:500 12px "DM Sans",sans-serif;letter-spacing:.3em;text-transform:uppercase;opacity:.85}
 .ghero h1{font:400 clamp(38px,9vw,76px)/1.04 "DM Serif Display",serif;margin:6px 0 0}
 .gdate{margin:8px 0 26px;font:500 13px "DM Sans",sans-serif;letter-spacing:.28em;text-transform:uppercase}
+.gcredit{margin:-14px 0 24px;font:italic 400 18px "DM Serif Display",serif;opacity:.92}
 .gcount{display:grid;gap:4px;margin:-6px 0 24px}.gcount span{font:500 12px "DM Sans",sans-serif;letter-spacing:.22em;text-transform:uppercase;opacity:.8}
 .gcount b{font:400 clamp(40px,11vw,78px)/1 "Share Tech Mono",monospace;color:#ffb08a;letter-spacing:.02em}
 .gbtn{border:1px solid currentColor;color:#fff;background:transparent;padding:0 30px;min-height:48px;font:600 12px "DM Sans",sans-serif;letter-spacing:.28em;text-transform:uppercase;cursor:pointer;text-decoration:none;display:inline-grid;place-items:center}
@@ -362,7 +366,7 @@ body.galmode main{display:none}
       </div>
     </div>
     <p class="rolltxt" id="rollTxt"><b id="left">5</b> <span id="leftTxt">fotos por sacar</span></p>
-    <div class="mission" id="mission" hidden><p class="stamp" style="color:#ff8a5c">Tu momento especial</p><b id="misTxt"></b><p class="small" style="opacity:.75">Nadie más la conoce. <span id="misWho">Los novios la ven</span> en el álbum.</p></div>
+    <div class="mission" id="mission" hidden><p class="stamp" id="misKick" style="color:#ff8a5c">Tu momento especial</p><b id="misTxt"></b><p class="small" id="misNote" style="opacity:.8"></p></div>
     <div class="shoot">
       <button class="btn" id="openSheet">Sacar foto</button>
       <input type="file" id="shot" accept="image/*" capture="environment" hidden>
@@ -413,6 +417,7 @@ body.galmode main{display:none}
       <p class="gkick">Cuarto Oscuro</p>
       <h1 id="cpTitle">El álbum</h1>
       <p class="gdate" id="cpDate"></p>
+      <p class="gcredit" id="gCredit" hidden></p>
       <div class="gcount" id="gCount" hidden><span id="gCountL">El álbum se revela en</span><b class="cd" id="gCd" data-r="0">—</b></div>
       <button class="gbtn" id="gGo">Ver galería</button>
     </div>
@@ -2837,7 +2842,9 @@ const MISIONES_FIESTA = [
   "El último en irse de la pista"
 ];
 const isBoda = () => CONFIG.formato !== "fiesta";
+const isPortada = () => store("portada-" + CONFIG.evento) === "1";   // el único invitado del evento con la misión de la portada
 function missionFor(slug){
+  const srv = store("mis-" + slug); if(srv) return srv;
   const list = CONFIG.misiones && CONFIG.misiones.length ? CONFIG.misiones : isBoda() ? MISIONES : MISIONES_FIESTA;
   const k = "mision-" + slug; let i = store(k);
   if(i === null || i === undefined){ i = String(Math.floor(Math.random()*1000)); store(k, i); }
@@ -2934,8 +2941,13 @@ async function develop(file, f, when, velada, mision){
       x.textAlign = "left"; x.font = `${Math.round(fs*.8)}px "Share Tech Mono", monospace`;
       const up = v => v.toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
       const fit = v => { let t = v; const maxW = W*.55; while(x.measureText(t).width > maxW && t.length > 12) t = t.slice(0,-2); return t.length < v.length ? t.replace(/\s*\S?$/,"") + "…" : t; };
-      x.fillText(fit("MOMENTO ESPECIAL · " + up(guest.name || "")), pad+fs*1.1, pad+H-fs*.9-fs*1.05);   // quién fue el encargado
-      x.fillText(fit(up(mision)), pad+fs*1.1, pad+H-fs*.9);
+      if(isPortada()){   // la foto de portada lleva su propia firma
+        x.fillText(fit("PORTADA DEL ALBUM"), pad+fs*1.1, pad+H-fs*.9-fs*1.05);
+        x.fillText(fit("POR " + up(guest.name || "")), pad+fs*1.1, pad+H-fs*.9);
+      } else {
+        x.fillText(fit("MOMENTO ESPECIAL · " + up(guest.name || "")), pad+fs*1.1, pad+H-fs*.9-fs*1.05);   // quién fue el encargado
+        x.fillText(fit(up(mision)), pad+fs*1.1, pad+H-fs*.9);
+      }
     }
     x.shadowBlur=0;
   }
@@ -2992,7 +3004,7 @@ const Live = {
       let url = r.path && signed[r.path] ? signed[r.path].url : "";
       if(!url && local[r.id]){ url = localUrl[r.id] ||= URL.createObjectURL(local[r.id].blob); }
       return {id:r.id, evento:CONFIG.evento, guest_id:r.guest_id, guest_name:r.guest_name, lado:r.lado, ts:Date.parse(r.taken_at), readyTs:Date.parse(r.ready_at),
-        srvReady:!!r.ready, velada:!!r.velada, misionFoto:!!r.mision_foto, mision:r.mision || (local[r.id] && local[r.id].misionFoto ? local[r.id].mision : ""), url, blob: local[r.id] && local[r.id].blob};
+        srvReady:!!r.ready, velada:!!r.velada, misionFoto:!!r.mision_foto || !!(local[r.id] && local[r.id].misionFoto), portada:!!r.portada, mision:r.mision || (local[r.id] && local[r.id].misionFoto ? local[r.id].mision : ""), url, blob: local[r.id] && local[r.id].blob};
     });
   },
   async add(row, blob){
@@ -3147,6 +3159,7 @@ $("startBtn").addEventListener("click", async ()=>{
     }catch(e){ b.disabled = false; toast(e.message); return; }
     b.disabled = false;
     // si este teléfono ya estaba registrado, valen los datos guardados en el servidor
+    store("mis-" + CONFIG.evento, n2.mision || ""); store("portada-" + CONFIG.evento, n2.portada ? "1" : "");
     guest.name = n2.name; guest.email = n2.email; if(n2.lado){ guest.lado = n2.lado; store("glado", n2.lado); }
     store("gname", guest.name); store("gmail", guest.email);
   } else { guest.name = n; store("gname", n); guest.email = m; store("gmail", m); }
@@ -3170,6 +3183,8 @@ $("openSheet").addEventListener("click", ()=>{
   $("sheetSub").textContent = last ? "Te queda 1. Elegila bien: no hay otra." : "Elegí y se abre la cámara.";
   const used = photos.some(p=>p.guest_id===guest.id && p.misionFoto);
   $("misOpt").hidden = used; $("misChk").checked = false; $("misOptTxt").textContent = missionFor(CONFIG.evento);
+  $("misOpt").querySelector("span").firstChild.textContent = isPortada() ? "Esta foto es la " : "Esta foto es mi momento especial: ";
+  if(isPortada()) $("misOptTxt").textContent = "portada del álbum";
   $("sheet").classList.add("on"); setTimeout(()=>$("films").querySelector("button")?.focus(), 50); });
 const closeSheet = () => $("sheet").classList.remove("on");
 $("sheetX").addEventListener("click", closeSheet);
@@ -3196,7 +3211,7 @@ document.querySelectorAll(".resetDemo").forEach(b=>{ b.hidden = LIVE; b.addEvent
   if(!b.dataset.arm){ b.dataset.arm = 1; b.textContent = "Tocá de nuevo para borrar todo"; setTimeout(()=>{ delete b.dataset.arm; b.textContent = "Reiniciar demo (borra mis fotos)"; }, 4000); return; }
   await Demo.clear();
   ["gid","gname","gmail","gmesa","glado"].forEach(k=>{ try{ localStorage.removeItem(k); }catch(e){} });
-  try{ Object.keys(localStorage).filter(k=>k.startsWith("mision-") || k.startsWith("reg-")).forEach(k=>localStorage.removeItem(k)); }catch(e){}
+  try{ Object.keys(localStorage).filter(k=>k.startsWith("mision-") || k.startsWith("reg-") || k.startsWith("mis-") || k.startsWith("portada-")).forEach(k=>localStorage.removeItem(k)); }catch(e){}
   guest = {id:"g" + Math.random().toString(36).slice(2,10), name:"", email:"", mesa:"", lado:""}; paintSides(); store("gid", guest.id);
   photos = []; shown = null; off = 0; $("sim").value = 0; $("simLbl").textContent = "Demo · adelantar el reloj: +0 h 00";
   $("roll2").classList.remove("done"); $("dev").classList.remove("on"); closeCam();
@@ -3472,15 +3487,22 @@ $("evList").addEventListener("click", async e=>{
 });
 
 function paintMission(){
-  const done = photos.find(p=>p.guest_id===guest.id && p.misionFoto);
-  $("mission").querySelector(".small").textContent = done
+  const done = photos.find(p=>p.guest_id===guest.id && p.misionFoto), port = isPortada();
+  $("mission").classList.toggle("portada", port);
+  $("misKick").textContent = port ? "Misión única · sólo vos la tenés" : "Tu momento especial";
+  if(port){ $("misTxt").textContent = "La portada del álbum";
+    $("misNote").textContent = done ? `Portada lista: tu foto de las ${hm(new Date(done.ts))} va a abrir el álbum. Todos la van a ver primero.`
+      : `De todos los invitados, te tocó a vos. Tu foto va a ser la portada del álbum: la primera que van a ver todos. Elegí bien el momento y marcala al elegir la película.`;
+    return; }
+  $("misNote").textContent = done
     ? `Momento especial cumplido: tu foto de las ${hm(new Date(done.ts))} sale con el momento impreso y tu nombre.`
     : `Nadie más la conoce. Cuando la saques, marcala al elegir la película: ${isBoda() ? "los novios" : "los organizadores"} la ven en el álbum.`;
 }
 /* ===== Fotos especiales: llevan su etiqueta, pero siguen en orden de hora ===== */
 function specials(p){
   const t = [];
-  if(p.misionFoto) t.push(["m", `Momento especial: ${p.mision}`, "Momento especial"]);
+  if(p.portada) t.push(["m", `Portada del álbum · por ${p.guest_name}`, "Portada"]);
+  else if(p.misionFoto) t.push(["m", `Momento especial: ${p.mision}`, "Momento especial"]);
   if(p.velada) t.push(["v","Foto velada"]);
   const mine = photos.filter(x=>x.guest_id===p.guest_id).sort((a,b)=>a.ts-b.ts);
   if(mine.length >= CONFIG.maxFotos && mine[CONFIG.maxFotos-1]?.id === p.id) t.push(["u","Última del rollo"]);
@@ -3557,7 +3579,8 @@ async function drawCouple(ev){
   $("cpDate").textContent = `${d0.getDate()} de ${MESES[d0.getMonth()]} de ${d0.getFullYear()}`;
   $("gSub").textContent = `${isBoda() ? "Álbum de los novios" : "Álbum del evento"} · Cuarto Oscuro`;
   // portada: una foto revelada (la de un momento especial si hay) o el cuarto oscuro con la cuenta regresiva
-  const hero = ready.find(p=>p.misionFoto) || ready[Math.floor(ready.length/2)];
+  const cover = ready.find(p=>p.portada), hero = cover || ready.find(p=>p.misionFoto) || ready[Math.floor(ready.length/2)];
+  $("gCredit").hidden = !cover; if(cover) $("gCredit").textContent = `Portada por ${cover.guest_name}`;
   $("gHeroBg").style.backgroundImage = hero ? `url("${hero.url}")` : "none";
   $("gCount").hidden = !waiting.length || ready.length > 0;
   if(waiting.length && !ready.length){ const t = readyAt(waiting[0]).getTime(); $("gCd").dataset.r = t; $("gCd").textContent = cd(t); }
@@ -3579,7 +3602,7 @@ async function drawCouple(ev){
   $("cpGrid").classList.toggle("revealing", !!first);
   $("cpGrid").innerHTML = galList.length ? galList.map((p,i)=>{
     const sp = specials(p)[0];
-    return `<button class="gi" data-id="${esc(p.id)}" aria-label="Ampliar foto de ${esc(p.guest_name)}, ${hm(new Date(p.ts))}"><img src="${esc(p.url)}" alt="" loading="lazy" style="animation-delay:${first ? Math.min(i*90, 2600) : 0}ms">${sp ? `<span class="gtag">${esc(sp[2]||sp[1])}</span>` : ""}<span class="gcap">Foto de <b>${esc(p.guest_name)}</b> · ${hm(new Date(p.ts))}${p.misionFoto && p.mision ? `<i>${esc(p.mision)}</i>` : ""}</span></button>`; }).join("")
+    return `<button class="gi" data-id="${esc(p.id)}" aria-label="Ampliar foto de ${esc(p.guest_name)}, ${hm(new Date(p.ts))}"><img src="${esc(p.url)}" alt="" loading="lazy" style="animation-delay:${first ? Math.min(i*90, 2600) : 0}ms">${sp ? `<span class="gtag">${esc(sp[2]||sp[1])}</span>` : ""}<span class="gcap">Foto de <b>${esc(p.guest_name)}</b> · ${hm(new Date(p.ts))}${p.portada ? `<i>La portada del álbum</i>` : p.misionFoto && p.mision ? `<i>${esc(p.mision)}</i>` : ""}</span></button>`; }).join("")
     : `<p class="gempty" style="column-span:all">${photos.length ? `Las fotos siguen en el cuarto oscuro. La primera sale ${hmw(readyAt(waiting[0]))}.` : "Todavía no hay fotos en este rollo."}</p>`;
   if(first) store(key, "1");
   $("cpZip").hidden = !ready.length || !canDownload();

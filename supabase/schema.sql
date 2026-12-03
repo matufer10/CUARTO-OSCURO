@@ -259,3 +259,40 @@ revoke execute on function public.send_mails() from anon, authenticated, public;
 
 select cron.unschedule('cuarto-oscuro-mails') where exists (select 1 from cron.job where jobname = 'cuarto-oscuro-mails');
 select cron.schedule('cuarto-oscuro-mails', '*/10 * * * *', 'select public.send_mails()');
+
+alter table public.events add column if not exists portada_n int not null default (1 + floor(random()*4))::int;
+alter table public.guests add column if not exists portada boolean not null default false;
+
+create or replace function public.register_guest(p_slug text, p_guest text, p_name text, p_email text, p_lado text, p_mision text)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare e public.events; g public.guests; n int; es_portada boolean;
+begin
+  select * into e from public.events where slug = p_slug for update;
+  if not found then raise exception 'evento_inexistente'; end if;
+  if now() not between public.ev_start(e) and public.ev_end(e) then raise exception 'fuera_de_horario'; end if;
+  if not exists (select 1 from public.guests where evento = p_slug and guest_id = p_guest) then
+    select count(*) into n from public.guests where evento = p_slug;
+    es_portada := (n + 1 >= e.portada_n) and not exists (select 1 from public.guests where evento = p_slug and portada);
+    insert into public.guests(guest_id, evento, name, email, lado, mision, portada)
+    values (p_guest, p_slug, left(trim(p_name),40), lower(trim(p_email)), case when e.formato='boda' then p_lado end,
+            case when es_portada then 'La portada del álbum' else left(p_mision,120) end, es_portada);
+  end if;
+  select * into g from public.guests where evento = p_slug and guest_id = p_guest;
+  return jsonb_build_object('name', g.name, 'email', g.email, 'lado', g.lado, 'mision', g.mision, 'portada', g.portada);
+end $$;
+
+create or replace function public.list_photos(p_slug text) returns jsonb
+language sql stable security definer set search_path = public as $$
+  select coalesce(jsonb_agg(jsonb_build_object(
+    'id', p.id, 'guest_id', p.guest_id, 'guest_name', g.name, 'lado', g.lado,
+    'taken_at', p.taken_at, 'ready_at', p.ready_at,
+    'ready', p.ready_at <= now(),
+    'path',        case when p.ready_at <= now() then p.path end,
+    'velada',      case when p.ready_at <= now() then p.velada end,
+    'mision_foto', case when p.ready_at <= now() then p.mision_foto end,
+    'mision',      case when p.ready_at <= now() and p.mision_foto then g.mision end,
+    'portada',     case when p.ready_at <= now() then (p.mision_foto and g.portada) end
+  ) order by p.taken_at), '[]'::jsonb)
+  from public.photos p join public.guests g on g.evento = p.evento and g.guest_id = p.guest_id
+  where p.evento = p_slug
+$$;

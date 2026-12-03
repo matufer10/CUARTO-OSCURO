@@ -2960,22 +2960,34 @@ async function develop(file, f, when, velada, mision){
 
 /* ===== Almacenamiento: demo (IndexedDB) o producción (Supabase) ===== */
 const Demo = {
-  db: null,
-  async open(){ if(this.db!==null) return this.db; this.db = await new Promise(ok=>{ try{ const r=indexedDB.open("rollo-boda",1);
-      r.onupgradeneeded=()=>r.result.createObjectStore("f",{keyPath:"id"}); r.onsuccess=()=>ok(r.result); r.onerror=()=>ok(false);}catch(e){ ok(false);} });
-    return this.db; },
-  mem: [],
-  async all(){ const db = await this.open(); if(!db) return this.mem;
-    return await new Promise(ok=>{ const q=db.transaction("f").objectStore("f").getAll(); q.onsuccess=()=>ok(q.result); q.onerror=()=>ok([]); }); },
-  async dropEvent(slug){ const db = await this.open(); if(!db) return; const rows = (await this.all()).filter(r=>r.evento===slug);
-    await new Promise(ok=>{ const t=db.transaction("f","readwrite"), st=t.objectStore("f"); rows.forEach(r=>st.delete(r.id)); t.oncomplete=ok; t.onerror=ok; }); },
-  async list(){ const db = await this.open(); if(!db) return this.mem;
-    return await new Promise(ok=>{ const q=db.transaction("f").objectStore("f").getAll(); q.onsuccess=()=>ok(q.result.filter(r=>r.evento===CONFIG.evento)); q.onerror=()=>ok([]); }); },
-  async clear(){ const db = await this.open(); this.mem = []; if(!db) return;
-    const rows = await this.list();
-    await new Promise(ok=>{ const t=db.transaction("f","readwrite"), st=t.objectStore("f"); rows.forEach(r=>st.delete(r.id)); t.oncomplete=ok; t.onerror=ok; }); },
-  async add(row){ const db = await this.open(); if(!db){ this.mem.push(row); return; }
-    await new Promise(ok=>{ const t=db.transaction("f","readwrite"); t.objectStore("f").put(row); t.oncomplete=ok; t.onerror=ok; }); }
+  // Copia local (IndexedDB). En iPhone Safari puede cerrar la conexión al abrir la cámara o pasar a segundo plano:
+  // se reabre sola y, si igual falla, se sigue sin copia local (nunca frena una foto).
+  db: null, mem: [],
+  async open(){
+    if(this.db) return this.db;
+    this.db = await new Promise(ok=>{ try{ const r = indexedDB.open("rollo-boda",1);
+      r.onupgradeneeded = ()=>r.result.createObjectStore("f",{keyPath:"id"});
+      r.onsuccess = ()=>{ const db = r.result; db.onclose = ()=>{ if(this.db===db) this.db = null; }; db.onversionchange = ()=>{ db.close(); if(this.db===db) this.db = null; }; ok(db); };
+      r.onerror = ()=>ok(null); r.onblocked = ()=>ok(null); }catch(e){ ok(null); } });
+    return this.db;
+  },
+  async run(mode, work, fallback){
+    for(let intento=0; intento<2; intento++){
+      const db = await this.open(); if(!db) return fallback();
+      try{ return await new Promise((ok,ko)=>{ const t = db.transaction("f", mode); const res = work(t.objectStore("f"));
+        t.oncomplete = ()=>ok(res && "result" in res ? res.result : undefined); t.onerror = ()=>ko(t.error); t.onabort = ()=>ko(t.error); }); }
+      catch(e){ try{ db.close(); }catch(x){} this.db = null; }
+    }
+    return fallback();
+  },
+  async all(){ return (await this.run("readonly", st=>st.getAll(), ()=>this.mem)) || []; },
+  async list(){ return (await this.all()).filter(r=>r.evento===CONFIG.evento); },
+  async dropEvent(slug){ const ids = (await this.all()).filter(r=>r.evento===slug).map(r=>r.id);
+    this.mem = this.mem.filter(r=>r.evento!==slug); await this.run("readwrite", st=>{ ids.forEach(id=>st.delete(id)); }, ()=>{}); },
+  async clear(){ const ids = (await this.list()).map(r=>r.id); this.mem = this.mem.filter(r=>r.evento!==CONFIG.evento);
+    await this.run("readwrite", st=>{ ids.forEach(id=>st.delete(id)); }, ()=>{}); },
+  async add(row){ if(!this.mem.some(r=>r.id===row.id)) this.mem.push(row);
+    await this.run("readwrite", st=>{ st.put(row); }, ()=>{}); }
 };
 const H = () => ({apikey:CONFIG.SUPABASE_KEY, Authorization:"Bearer "+CONFIG.SUPABASE_KEY});
 const ERRS = {evento_inexistente:"Este QR no corresponde a ningún evento", fuera_de_horario:"El rollo está cerrado: el QR funciona sólo durante la fiesta",
@@ -2998,7 +3010,7 @@ const Live = {
       const res = await fetch(`${CONFIG.SUPABASE_URL}/storage/v1/object/sign/fotos`, {method:"POST", headers:{...H(),"Content-Type":"application/json"}, body:JSON.stringify({expiresIn:21600, paths:need.slice(k,k+100)})});
       if(res.ok) (await res.json()).forEach(x=>{ if(x.signedURL) signed[x.path] = {url:`${CONFIG.SUPABASE_URL}/storage/v1${x.signedURL}`, exp:Date.now()+21600e3}; });
     }
-    const mine = await Demo.list();   // copia local de mis propias fotos (para ver mis negativos en el rollo)
+    let mine = []; try{ mine = await Demo.list(); }catch(e){}   // copia local de mis propias fotos (para ver mis negativos en el rollo)
     const local = {}; mine.forEach(m=>{ local[m.id] = m; });
     return rows.map(r=>{
       let url = r.path && signed[r.path] ? signed[r.path].url : "";
@@ -3014,7 +3026,7 @@ const Live = {
     catch(e){ throw new Error("Sin conexión: la foto no se subió. Probá de nuevo."); }
     if(!up.ok) throw new Error(up.status===403 || up.status===400 ? "El rollo está cerrado o ya usaste tus fotos" : "No se pudo subir la foto");
     const res = await api("add_photo", {p_slug:CONFIG.evento, p_guest:row.guest_id, p_id:row.id, p_velada:row.velada, p_mision_foto:row.misionFoto});
-    await Demo.add({...row, blob, ts:Date.parse(res.taken_at), readyTs:Date.parse(res.ready_at)});
+    try{ await Demo.add({...row, blob, ts:Date.parse(res.taken_at), readyTs:Date.parse(res.ready_at)}); }catch(e){}
   }
 };
 

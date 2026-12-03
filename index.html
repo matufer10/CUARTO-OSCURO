@@ -121,6 +121,18 @@ select,input[type=datetime-local],input[type=date],input[type=time],input[type=n
 .box .tags .tag.u{background:#f8e6e2;color:#2a0c16}
 .box .btn+.btn{margin-top:8px}
 .ph .badge{position:absolute;left:4px;top:4px;z-index:2;font:11px "Share Tech Mono",monospace;background:#ff6a3d;color:#fff;padding:1px 6px;border-radius:99px}
+.moms{border:1.5px solid var(--line);border-radius:14px;padding:12px 14px;margin:4px 0;display:grid;gap:6px}
+.moms legend{padding:0 6px;font-size:15px;color:var(--ink)}
+.momlist{display:grid;gap:2px;max-height:340px;overflow:auto}
+.mom{display:flex;align-items:flex-start;gap:10px;min-height:40px;padding:6px 4px;border-radius:10px;font-size:15px;color:var(--ink);cursor:pointer;line-height:1.35}
+.mom:hover{background:var(--bg)}.mom input{width:20px;height:20px;flex:none;accent-color:var(--wine);margin-top:1px}
+.mom.off span{color:var(--soft);text-decoration:line-through}
+.mom em{font-style:normal;font-size:12px;color:var(--acc);margin-left:6px}
+.mom .x{margin-left:auto;border:0;background:none;color:var(--soft);font-size:20px;cursor:pointer;width:32px;height:32px;flex:none}
+.momadd{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-top:4px}
+.momadd input{width:100%;min-height:46px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);font:16px "DM Sans",sans-serif;padding:0 12px}
+.momadd .btn{min-height:46px;width:auto}
+.linkbtn{justify-self:start;border:0;background:none;color:var(--acc);font:14px "DM Sans",sans-serif;cursor:pointer;padding:6px 0;min-height:36px;text-decoration:underline}
 .check{display:flex;gap:10px;align-items:flex-start;font-size:14px;color:var(--ink)!important;line-height:1.4}
 .misopt{background:var(--card);border:1.5px dashed var(--acc);border-radius:14px;padding:12px}
 .tag.m{background:#2a0b14;color:#ffb08a}
@@ -298,8 +310,16 @@ body.galmode main{display:none}
       <select id="fModo"><option value="junto" selected>Todo el rollo junto, a una hora fija</option><option value="foto">Cada foto, unas horas después de sacarla</option></select>
       <div id="wHrs" hidden><label for="fHrs">Horas de revelado</label><input type="number" id="fHrs" min="0" max="48" step="0.5" value="3"></div>
       <div id="wLab"><label for="fLab">El laboratorio abre <span class="muted small">(por defecto: 12:00 del día siguiente)</span></label><input type="datetime-local" id="fLab"></div>
-      <label for="fMis">Momentos especiales propios (opcional, uno por línea)</label>
-      <textarea id="fMis" rows="4" placeholder="Si lo dejás vacío, se usan los momentos especiales del formato.&#10;Ej: Una foto con el producto"></textarea>
+      <fieldset class="moms">
+        <legend>Momentos especiales <span class="muted small" id="momCount"></span></legend>
+        <p class="small muted" style="margin:0 0 6px">Cada invitado recibe uno al azar. Destildá los que no quieras usar en este evento.</p>
+        <div id="momList" class="momlist"></div>
+        <div class="momadd">
+          <input type="text" id="momNew" maxlength="100" placeholder="Agregar uno propio · Ej: Una foto con el producto" aria-label="Nuevo momento especial">
+          <button type="button" class="btn ghost" id="momAddBtn">Agregar</button>
+        </div>
+        <button type="button" class="linkbtn" id="momAll">Tildar todos</button>
+      </fieldset>
       <label class="check"><input type="checkbox" id="fVel" checked> Fotos veladas: de vez en cuando una sale con mucha luz, como en los rollos reales</label>
       <p class="small muted" style="margin:0">Si el cierre es más temprano que la apertura, cierra al día siguiente.</p>
       <button class="btn" type="submit">Crear evento y QR</button>
@@ -3375,7 +3395,7 @@ async function drawAdmin(){
     const nF = LIVE ? ev.fotos : ph.length, gs = LIVE ? ev.invitados : new Set(ph.map(r=>r.guest_id)).size;
     return `<article class="ev" data-slug="${esc(ev.slug)}">
       <div><span class="chipst ${st}">${lab[st]}</span></div>
-      <h3>${esc(ev.novios)}</h3><p class="meta" style="margin-top:-6px">${(ev.formato||"boda")==="fiesta" ? "Fiesta o evento" : "Boda"}${ev.misiones && ev.misiones.length ? ` · ${ev.misiones.length} momentos especiales propios` : ""}</p>
+      <h3>${esc(ev.novios)}</h3><p class="meta" style="margin-top:-6px">${(ev.formato||"boda")==="fiesta" ? "Fiesta o evento" : "Boda"}${ev.misiones && ev.misiones.length ? ` · ${ev.misiones.length} momentos especiales` : ""}</p>
       <p class="meta">${fmtDay(w.start)} · QR activo de ${hm(w.start)} a ${hm(w.end)}<br>${ev.maxFotos} fotos por invitado · ${(ev.modo||"foto")==="junto" ? `revelado junto: ${fmtDay(new Date(ev.labTs || ev.lab))} ${hm(new Date(ev.labTs || ev.lab))}` : `revelado ${ev.horas} h`}${ev.veladas?" · con veladas":""} · ${nF} fotos de ${gs} ${gs===1?"invitado":"invitados"}</p>
       <div class="qrcard">${qrSVG(evLink(ev))}<b>${esc(ev.novios)}</b><span>Escaneá y sacá tus ${ev.maxFotos} fotos</span></div>
       <div class="acts">
@@ -3389,6 +3409,23 @@ async function drawAdmin(){
     : `<p class="empty muted">Todavía no hay eventos. Creá el primero arriba.</p>`;
 }
 $("cpSim").addEventListener("input", e=>{ off = +e.target.value*60e3; $("sim").value = e.target.value; if(curEv) drawCouple(curEv); });
+/* Momentos especiales del evento: los del formato (tildables) + los propios */
+let moms = [];   // {t, on, propio}
+function resetMoms(){ const base = $("fFmt").value==="boda" ? MISIONES : MISIONES_FIESTA; const propios = moms.filter(m=>m.propio); moms = [...base.map(t=>({t, on:true})), ...propios]; drawMoms(); }
+function drawMoms(){
+  $("momList").innerHTML = moms.map((m,i)=>`<label class="mom${m.on?"":" off"}"><input type="checkbox" data-mi="${i}"${m.on?" checked":""}><span>${esc(m.t)}${m.propio?"<em>propio</em>":""}</span>${m.propio?`<button type="button" class="x" data-mx="${i}" aria-label="Quitar">×</button>`:""}</label>`).join("");
+  const n = moms.filter(m=>m.on).length; $("momCount").textContent = `· ${n} de ${moms.length} activos`;
+}
+$("momList").addEventListener("change", e=>{ const c = e.target.closest("[data-mi]"); if(!c) return; moms[+c.dataset.mi].on = c.checked; drawMoms(); });
+$("momList").addEventListener("click", e=>{ const x = e.target.closest("[data-mx]"); if(!x) return; e.preventDefault(); moms.splice(+x.dataset.mx, 1); drawMoms(); });
+const addMom = () => { const t = $("momNew").value.trim(); if(!t) return $("momNew").focus();
+  if(moms.some(m=>m.t.toLowerCase()===t.toLowerCase())) return toast("Ese momento ya está en la lista");
+  moms.push({t, on:true, propio:true}); $("momNew").value = ""; drawMoms(); $("momNew").focus(); };
+$("momAddBtn").addEventListener("click", addMom);
+$("momNew").addEventListener("keydown", e=>{ if(e.key==="Enter"){ e.preventDefault(); addMom(); } });
+$("momAll").addEventListener("click", ()=>{ moms.forEach(m=>m.on=true); drawMoms(); });
+resetMoms();
+$("fFmt").addEventListener("change", resetMoms);
 $("fFmt").addEventListener("change", ()=>{ const b = $("fFmt").value==="boda";
   $("fNovL").textContent = b ? "Novios" : "Nombre del evento"; $("fNov").placeholder = b ? "Lucía & Tomás" : "Cumple 40 de Caro · Fin de año Empresa X"; });
 // revelado por defecto: todo junto, a las 12:00 del día siguiente al evento
@@ -3408,7 +3445,8 @@ $("evForm").addEventListener("submit", async e=>{
   if(!fecha || !inicio || !fin) return toast("Completá fecha y horario");
   const modo = $("fModo").value, lab = $("fLab").value, veladas = $("fVel").checked;
   if(modo==="junto" && !lab){ $("fLab").focus(); return toast("Elegí cuándo abre el laboratorio"); }
-  const misiones = $("fMis").value.split("\n").map(x=>x.trim()).filter(Boolean).slice(0,40);
+  const misiones = moms.filter(m=>m.on).map(m=>m.t).slice(0,60);
+  if(!misiones.length) return toast("Dejá al menos un momento especial activo");
   let slug;
   if(LIVE){
     try{ slug = (await api("admin_create_event", {p_key:adminKey(), p_ev:{formato, novios, fecha, inicio, fin, maxFotos, horas, modo, lab: modo==="junto" ? lab : "", veladas, misiones}})).slug; }
@@ -3417,7 +3455,7 @@ $("evForm").addEventListener("submit", async e=>{
     slug = `${slugify(novios)}-${fecha.slice(2).replace(/-/g,"")}-${Math.random().toString(36).slice(2,5)}`;
     const list = Events.all(); list.push({slug, formato, misiones, novios, fecha, inicio, fin, maxFotos, horas, modo, lab: modo==="junto" ? lab : "", veladas, creado: Date.now()}); Events.save(list);
   }
-  $("fNov").value = ""; $("fMis").value = ""; toast("Evento creado con su QR"); await drawAdmin();
+  $("fNov").value = ""; moms = []; resetMoms(); toast("Evento creado con su QR"); await drawAdmin();
   document.querySelector(`[data-slug="${slug}"]`)?.scrollIntoView({behavior:"smooth", block:"start"});
 });
 $("evList").addEventListener("click", async e=>{

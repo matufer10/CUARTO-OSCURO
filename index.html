@@ -218,6 +218,10 @@ select,input[type=datetime-local],input[type=date],input[type=time],input[type=n
 .donemsg span{font:13px "Share Tech Mono",monospace;color:var(--acc)}
 .roll2.done .strip{transform:translateX(-105%);opacity:.0}
 .roll2.done .donemsg{opacity:1}
+.roll2.done{cursor:pointer}
+.roll2.done.open .strip{transform:none;opacity:1}
+.roll2.done.open .donemsg{opacity:0;transition-delay:0s}
+.rollhint{margin:-6px 0 0;font:13px "Share Tech Mono",monospace;color:var(--acc)}
 .roll2.done .lab{color:#fff}
 .rolltxt{margin:0;font-size:17px;color:var(--soft)}
 .rolltxt b{font:400 32px "DM Serif Display",serif;color:var(--ink)}
@@ -361,10 +365,11 @@ body.galmode main{display:none}
     <div class="roll2" id="roll2">
       <div class="can" aria-hidden="true"><i class="rim t"></i><div class="spool" id="spool"></div><span class="lab" id="canLab">ISO 400<br>5 EXP</span><i class="rim b"></i></div>
       <div class="stripwrap">
-        <p class="donemsg">Rollo terminado<br><span>al laboratorio</span></p>
+        <p class="donemsg">Rollo terminado<br><span>tocá para ver tus negativos</span></p>
         <div class="strip" id="strip"></div>
       </div>
     </div>
+    <p class="rollhint" id="rollHint" hidden></p>
     <p class="rolltxt" id="rollTxt"><b id="left">5</b> <span id="leftTxt">fotos por sacar</span></p>
     <div class="mission" id="mission" hidden><p class="stamp" id="misKick" style="color:#ff8a5c">Tu momento especial</p><b id="misTxt"></b><p class="small" id="misNote" style="opacity:.8"></p></div>
     <div class="shoot">
@@ -3088,6 +3093,10 @@ function drawRoll(list){
   if(grew){ sp.classList.remove("spin","rew"); void sp.offsetWidth; sp.classList.add(n >= max ? "rew" : "spin"); }
   const done = n >= max;
   if(done && grew){ setTimeout(()=>$("roll2").classList.add("done"), 1500); } else $("roll2").classList.toggle("done", done);
+  if(!done) $("roll2").classList.remove("open");
+  $("rollHint").hidden = !done; $("rollHint").textContent = $("roll2").classList.contains("open") ? "Tocá el rollo para guardarlo" : "Tocá el rollo para ver tus negativos";
+  $("roll2").setAttribute("role", done ? "button" : "presentation"); $("roll2").tabIndex = done ? 0 : -1;
+  $("roll2").setAttribute("aria-label", done ? "Abrir o cerrar el rollo para ver tus negativos" : "");
   $("canLab").innerHTML = done ? "REVELAR<br>5/5".replace("5/5", `${max}/${max}`) : `ISO 400<br>${max} EXP`;
   shown = n;
 }
@@ -3199,6 +3208,12 @@ function enterCam(){
 }
 $("tCam").addEventListener("click", ()=>show("cam"));
 $("tAlbum").addEventListener("click", ()=>show("album"));
+/* Rollo terminado: tocándolo se abre y muestra los negativos (se vuelve a cerrar con otro toque) */
+const toggleRoll = () => { const r2 = $("roll2"); if(!r2.classList.contains("done")) return; r2.classList.toggle("open");
+  $("rollHint").textContent = r2.classList.contains("open") ? "Tocá el rollo para guardarlo" : "Tocá el rollo para ver tus negativos";
+  const sp = $("spool"); sp.classList.remove("spin","rew"); void sp.offsetWidth; sp.classList.add("rew"); };
+$("roll2").addEventListener("click", toggleRoll);
+$("roll2").addEventListener("keydown", e=>{ if(e.key==="Enter" || e.key===" "){ e.preventDefault(); toggleRoll(); } });
 /* Sacar foto -> elegir película -> se abre la cámara */
 let camReady = false;
 $("openSheet").addEventListener("click", ()=>{

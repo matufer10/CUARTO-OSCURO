@@ -242,7 +242,7 @@ begin
       || '<p style="font-family:monospace;color:#ff8a2a;letter-spacing:2px;margin:0">CUARTO OSCURO</p>'
       || '<h1 style="font-weight:400;font-size:30px;margin:12px 0">%s, tus fotos salieron del cuarto oscuro.</h1>'
       || '<p style="font-family:Arial,sans-serif;font-size:16px;line-height:1.5">Se revelaron tus %s %s de <b>%s</b>. Ahí están, junto a las de todos los invitados.</p>'
-      || '<p><a href="%s/#%s" style="display:inline-block;background:#f8e6e2;color:#2a0c16;padding:14px 22px;border-radius:12px;text-decoration:none;font-family:Arial,sans-serif;font-weight:bold">Ver el álbum</a></p>'
+      || '<p><a href="%s/#album-%s" style="display:inline-block;background:#f8e6e2;color:#2a0c16;padding:14px 22px;border-radius:12px;text-decoration:none;font-family:Arial,sans-serif;font-weight:bold">Ver el álbum</a></p>'
       || '</div>',
       r.name, r.fotos, case when r.fotos = 1 then 'foto' else 'fotos' end, r.nombre, site, r.evento);
     perform net.http_post(

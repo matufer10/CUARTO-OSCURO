@@ -207,6 +207,49 @@ select,input[type=datetime-local],input[type=date],input[type=time],input[type=n
 .rolltxt{margin:0;font-size:17px;color:var(--soft)}
 .rolltxt b{font:400 32px "DM Serif Display",serif;color:var(--ink)}
 @media (prefers-reduced-motion:reduce){.spool.spin,.spool.rew,.fr.new img,.fr.new::after{animation:none}.strip{transition:none}}
+/* álbum estilo galería */
+body.galmode{background:#fff;padding-bottom:0}
+body.galmode main{display:none}
+.gal{background:#fff;color:#222}
+.ghero{position:relative;height:100svh;min-height:520px;display:grid;place-items:center;text-align:center;color:#fff;overflow:hidden;
+ background:radial-gradient(120% 80% at 50% 0%,#5a0d16,#1a0306 60%,#0c0102)}
+.ghbg{position:absolute;inset:0;background-size:cover;background-position:center;filter:brightness(.6);transform:scale(1.03);transition:opacity 1.2s}
+.ghin{position:relative;padding:24px;display:grid;justify-items:center;gap:6px;max-width:900px}
+.gkick{margin:0;font:500 12px "DM Sans",sans-serif;letter-spacing:.3em;text-transform:uppercase;opacity:.85}
+.ghero h1{font:400 clamp(38px,9vw,76px)/1.04 "DM Serif Display",serif;margin:6px 0 0}
+.gdate{margin:8px 0 26px;font:500 13px "DM Sans",sans-serif;letter-spacing:.28em;text-transform:uppercase}
+.gcount{display:grid;gap:4px;margin:-6px 0 24px}.gcount span{font:500 12px "DM Sans",sans-serif;letter-spacing:.22em;text-transform:uppercase;opacity:.8}
+.gcount b{font:400 clamp(40px,11vw,78px)/1 "Share Tech Mono",monospace;color:#ffb08a;letter-spacing:.02em}
+.gbtn{border:1px solid currentColor;color:#fff;background:transparent;padding:0 30px;min-height:48px;font:600 12px "DM Sans",sans-serif;letter-spacing:.28em;text-transform:uppercase;cursor:pointer;text-decoration:none;display:inline-grid;place-items:center}
+.gbtn:hover{background:#ffffff1a}.gbtn.dark{color:#222}
+.gbtn:focus-visible,.gact button:focus-visible,.gtabs button:focus-visible,.gi:focus-visible{outline:2px solid #d9531a;outline-offset:2px}
+.gbar{position:sticky;top:0;z-index:4;background:#fff;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px max(3vw,14px);border-bottom:1px solid #eee}
+.gbt{display:grid;min-width:0}.gbt b{font:600 15px "DM Sans",sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#222;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gbt span{font:500 10px "DM Sans",sans-serif;letter-spacing:.22em;text-transform:uppercase;color:#999;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gact{display:flex;gap:4px;flex:none}.gact button{width:44px;height:44px;border:0;background:none;cursor:pointer;color:#333;border-radius:50%;display:grid;place-items:center}
+.gact button:hover{background:#f2f2f2}
+.gtabs{position:sticky;top:69px;z-index:3;background:#f6f6f6;display:flex;gap:24px;overflow-x:auto;padding:0 max(3vw,14px);scrollbar-width:none}
+.gtabs button{flex:none;border:0;background:none;padding:0;min-height:46px;font:500 12px "DM Sans",sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#777;border-bottom:2px solid transparent;cursor:pointer}
+.gtabs button[aria-selected=true]{color:#222;border-color:#222}
+.gtabs button em{font-style:normal;color:#aaa;margin-left:6px}
+.gmeta{margin:0;padding:14px max(3vw,14px) 6px;color:#888;font-size:14px}
+.masonry{columns:2;column-gap:6px;padding:6px}
+@media(min-width:760px){.masonry{columns:3;column-gap:8px;padding:8px}}
+@media(min-width:1200px){.masonry{columns:4}}
+.gi{all:unset;box-sizing:border-box;display:block;width:100%;margin:0 0 6px;break-inside:avoid;position:relative;cursor:zoom-in;background:#f2f2f2}
+@media(min-width:760px){.gi{margin-bottom:8px}}
+.gi img{width:100%;height:auto;display:block}
+.gi .gtag{position:absolute;left:8px;top:8px;font:11px "Share Tech Mono",monospace;background:#000b;color:#ffb08a;padding:2px 8px;border-radius:99px}
+.revealing .gi img{animation:devg 2.6s ease-out both}
+@keyframes devg{0%{filter:invert(1) sepia(1) saturate(2) hue-rotate(-20deg) blur(12px) brightness(.35)}55%{filter:sepia(.7) blur(3px) brightness(.75)}100%{filter:none}}
+@media (prefers-reduced-motion:reduce){.revealing .gi img{animation:none}}
+.gempty{padding:60px 20px;text-align:center;color:#999}
+.gduel{max-width:640px;margin:30px auto 0;padding:0 16px}
+.gfootw{display:grid;justify-items:center;gap:14px;padding:30px 16px 40px}
+.gdemo{display:grid;gap:4px;width:min(420px,100%);color:#777}.gdemo input{width:100%;accent-color:#d9531a;min-height:44px}
+.gfoot{margin:0;color:#aaa;font:500 11px "DM Sans",sans-serif;letter-spacing:.2em;text-transform:uppercase;text-align:center}
+.box .bnav{position:absolute;top:50%;transform:translateY(-50%);width:48px;height:64px;border:0;background:#ffffff14;color:#fff;font-size:28px;cursor:pointer;border-radius:8px}
+.box .bnav:hover{background:#ffffff2a}#boxPrev{left:8px}#boxNext{right:8px}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -265,21 +308,6 @@ select,input[type=datetime-local],input[type=date],input[type=time],input[type=n
   </section>
 
   <!-- ALBUM DE LOS NOVIOS -->
-  <section id="vCouple" class="hero" hidden>
-    <p class="stamp" id="cpStamp"></p>
-    <h1 id="cpTitle">El álbum</h1>
-    <p class="muted" id="cpMeta" style="margin:0"></p>
-    <button class="btn" id="cpZip" hidden>Descargar álbum completo (.zip)</button>
-    <div class="grid big" id="cpGrid"></div>
-    <div id="cpWait" class="dark" hidden><p class="stamp" style="margin:0" id="cpWaitT"></p><p style="margin:0" id="cpWaitTxt"></p></div>
-    <div class="rank" id="cpRank"></div>
-    <div id="cpDemo" hidden style="display:grid;gap:4px;border-top:1px dashed var(--line);padding-top:12px">
-      <label for="cpSim" class="small muted">Demo · adelantar el reloj</label>
-      <input type="range" id="cpSim" min="0" max="200" step="5" value="0" style="width:100%;accent-color:var(--acc);min-height:44px">
-    </div>
-    <a class="btn ghost" href="#admin" id="cpAdmin">Volver al panel</a>
-  </section>
-
   <!-- BIENVENIDA -->
   <section id="vWelcome" class="hero">
     <p class="stamp" id="wDate">'26 12 12</p>
@@ -345,6 +373,7 @@ select,input[type=datetime-local],input[type=date],input[type=time],input[type=n
       <p id="lockTxt" style="margin:0"></p>
       <div class="line" id="line"></div>
     </div>
+    <a class="btn" id="toGal" hidden>Ver el álbum completo</a>
     <div class="rank" id="rank"></div>
     <div id="demoCtl" hidden>
       <label for="sim" class="small muted" id="simLbl">Demo · adelantar el reloj: +0 h 00</label>
@@ -354,12 +383,45 @@ select,input[type=datetime-local],input[type=date],input[type=time],input[type=n
   </section>
 </main>
 
+<!-- ÁLBUM DEL EVENTO (estilo galería) -->
+<section id="vCouple" class="gal" hidden>
+  <header class="ghero">
+    <div class="ghbg" id="gHeroBg"></div>
+    <div class="ghin">
+      <p class="gkick">Cuarto Oscuro</p>
+      <h1 id="cpTitle">El álbum</h1>
+      <p class="gdate" id="cpDate"></p>
+      <div class="gcount" id="gCount" hidden><span id="gCountL">El álbum se revela en</span><b class="cd" id="gCd" data-r="0">—</b></div>
+      <button class="gbtn" id="gGo">Ver galería</button>
+    </div>
+  </header>
+  <div class="gbar" id="gTop">
+    <div class="gbt"><b id="gTitle2"></b><span id="gSub">Cuarto Oscuro</span></div>
+    <div class="gact">
+      <button id="cpZip" aria-label="Descargar todas las fotos" title="Descargar todas" hidden><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19h14"/></svg></button>
+      <button id="gShare" aria-label="Copiar link del álbum" title="Copiar link"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="m8.2 10.8 7.6-4.4M8.2 13.2l7.6 4.4"/></svg></button>
+    </div>
+  </div>
+  <nav class="gtabs" id="gTabs" aria-label="Colecciones"></nav>
+  <p class="gmeta" id="cpMeta"></p>
+  <div class="masonry" id="cpGrid"></div>
+  <div class="gduel" id="cpRank"></div>
+  <div class="gfootw">
+    <div id="cpDemo" hidden class="gdemo">
+      <label for="cpSim" class="small">Demo · adelantar el reloj</label>
+      <input type="range" id="cpSim" min="0" max="200" step="5" value="0">
+    </div>
+    <a class="gbtn dark" href="#admin" id="cpAdmin" hidden>Volver al panel</a>
+    <p class="gfoot">Fotos sacadas por los invitados · Cuarto Oscuro</p>
+  </div>
+</section>
+
 <nav id="nav" hidden>
   <button class="tab" id="tCam" aria-selected="true">Mi cámara</button>
   <button class="tab" id="tAlbum" aria-selected="false">Álbum</button>
 </nav>
 
-<div class="box" id="box" role="dialog" aria-modal="true"><div><img id="boxImg" alt=""><p id="boxCap"></p><p id="boxTags" class="tags" style="justify-content:center"></p><button class="btn" id="boxDl" hidden>Descargar foto</button><button class="btn" id="boxClose">Cerrar</button></div></div>
+<div class="box" id="box" role="dialog" aria-modal="true"><button class="bnav" id="boxPrev" aria-label="Foto anterior" hidden>‹</button><button class="bnav" id="boxNext" aria-label="Foto siguiente" hidden>›</button><div><img id="boxImg" alt=""><p id="boxCap"></p><p id="boxTags" class="tags" style="justify-content:center"></p><button class="btn" id="boxDl" hidden>Descargar foto</button><button class="btn" id="boxClose">Cerrar</button></div></div>
 <div class="toast" id="toast" role="status"></div>
 <div class="whiteout" id="whiteout"></div>
 <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetT">
@@ -2952,8 +3014,8 @@ const cd = t => { const s = Math.max(0, Math.ceil((t - now())/1000)), h = Math.f
 // cuenta regresiva de cada foto, al segundo; cuando una llega a cero se cuelga revelada
 let lastRef = 0;
 setInterval(()=>{ let due = false;
-  document.querySelectorAll(".cd").forEach(el=>{ const t = +el.dataset.r; el.textContent = cd(t); if(t <= now()) due = true; });
-  if(due){ if(!LIVE) render(); else if(Date.now() - lastRef > 4000){ lastRef = Date.now(); refresh(); } } }, 1000);
+  document.querySelectorAll(".cd").forEach(el=>{ if(!el.offsetParent) return; const t = +el.dataset.r; el.textContent = cd(t); if(t <= now()) due = true; });
+  if(due){ if(!$("vCouple").hidden && curEv){ if(Date.now() - lastRef > 4000){ lastRef = Date.now(); drawCouple(curEv); } } else if(!LIVE) render(); else if(Date.now() - lastRef > 4000){ lastRef = Date.now(); refresh(); } } }, 1000);
 /* rollo: cada disparo gira el carrete e imprime el negativo; con la última se rebobina */
 let shown = null, justShot = false;
 function drawRoll(list){
@@ -3017,6 +3079,7 @@ function render(){
     }).join("");
   }
   $("demoCtl").hidden = LIVE;
+  $("toGal").hidden = !ready.length; $("toGal").href = `#album-${CONFIG.evento}`;
   $("rank").innerHTML = duelHTML(photos, guest.lado);
   if(!$("mission").hidden) paintMission();
   $("films").innerHTML = FILMS.map(f=>`<button class="fopt ${f.id}" data-f="${f.id}"><svg viewBox="0 0 64 52" style="filter:${f.pv}" aria-hidden="true"><rect width="64" height="52" fill="#6f9fd0"/><circle cx="40" cy="22" r="10" fill="#f6c58a"/><rect y="34" width="64" height="18" fill="#4f8a4a"/></svg><div><b>${f.name}</b><span>${f.desc}</span></div></button>`).join("");
@@ -3039,6 +3102,7 @@ const cell = p => {
 
 const VIEWS = {home:"vHome", gate:"vGate", admin:"vAdmin", couple:"vCouple", welcome:"vWelcome", cam:"vCam", album:"vAlbum"};
 function show(v){
+  document.body.classList.toggle("galmode", v==="couple");
   for(const k in VIEWS) $(VIEWS[k]).hidden = k!==v;
   $("nav").hidden = !(v==="cam" || v==="album");
   $("tCam").setAttribute("aria-selected", v==="cam"); $("tAlbum").setAttribute("aria-selected", v==="album");
@@ -3198,11 +3262,25 @@ function shutter(){
 document.addEventListener("click", e=>{
   const b = e.target.closest(".grid [data-id], .line [data-id], #cpGrid [data-id]"); if(!b) return;
   const p = photos.find(x=>x.id===b.dataset.id); if(!p) return;
+  boxList = b.closest("#cpGrid") ? galList : photos.filter(isReady).sort((a,b)=>a.ts-b.ts);
+  openBox(p);
+});
+let boxList = [];
+function openBox(p){
   boxPhoto = p;
+  const i = boxList.findIndex(x=>x.id===p.id);
+  $("boxPrev").hidden = i <= 0; $("boxNext").hidden = i < 0 || i >= boxList.length-1;
   $("boxImg").src = p.url; $("boxCap").textContent = `${p.guest_name} · ${hm(new Date(p.ts))}`;
   $("boxTags").innerHTML = tagsHTML(p); $("boxDl").hidden = !canDownload();
   $("box").classList.add("on"); $("boxClose").focus();
-});
+}
+const stepBox = d => { const i = boxList.findIndex(x=>x.id===boxPhoto?.id); const n = boxList[i+d]; if(n) openBox(n); };
+$("boxPrev").addEventListener("click", e=>{ e.stopPropagation(); stepBox(-1); });
+$("boxNext").addEventListener("click", e=>{ e.stopPropagation(); stepBox(1); });
+document.addEventListener("keydown", e=>{ if(!$("box").classList.contains("on")) return;
+  if(e.key==="ArrowLeft") stepBox(-1); else if(e.key==="ArrowRight") stepBox(1); else if(e.key==="Escape") $("box").classList.remove("on"); });
+{ let x0 = null; $("box").addEventListener("touchstart", e=>{ x0 = e.touches[0].clientX; }, {passive:true});
+  $("box").addEventListener("touchend", e=>{ if(x0===null) return; const dx = e.changedTouches[0].clientX - x0; if(Math.abs(dx) > 50) stepBox(dx < 0 ? 1 : -1); x0 = null; }); }
 $("sim").addEventListener("input", e=>{ const m = +e.target.value; off = m*60e3;
   $("simLbl").textContent = `Demo · adelantar el reloj: +${Math.floor(m/60)} h ${String(m%60).padStart(2,"0")}`; render(); });
 $("boxClose").addEventListener("click", ()=>$("box").classList.remove("on"));
@@ -3308,7 +3386,7 @@ async function drawAdmin(){
       </div></article>`; }).join("")
     : `<p class="empty muted">Todavía no hay eventos. Creá el primero arriba.</p>`;
 }
-$("cpSim").addEventListener("input", e=>{ off = +e.target.value*60e3; $("sim").value = e.target.value; const ev = Events.get(CONFIG.evento); if(ev) drawCouple(ev); });
+$("cpSim").addEventListener("input", e=>{ off = +e.target.value*60e3; $("sim").value = e.target.value; if(curEv) drawCouple(curEv); });
 $("fFmt").addEventListener("change", ()=>{ const b = $("fFmt").value==="boda";
   $("fNovL").textContent = b ? "Novios" : "Nombre del evento"; $("fNov").placeholder = b ? "Lucía & Tomás" : "Cumple 40 de Caro · Fin de año Empresa X"; });
 // revelado por defecto: todo junto, a las 12:00 del día siguiente al evento
@@ -3427,20 +3505,52 @@ $("cpZip").addEventListener("click", async ()=>{
 });
 
 /* ===== Álbum de los novios: todas las fotos del evento, a medida que se revelan ===== */
+let galList = [], galTab = "todas", curEv = null;
+const MESES = ["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"];
 async function drawCouple(ev){
+  curEv = ev;
   await refresh();
-  const ready = photos.filter(isReady).sort((a,b)=>a.ts-b.ts), waiting = photos.filter(p=>!isReady(p)).sort((a,b)=>a.ts-b.ts);
-  const gs = new Set(photos.map(p=>p.guest_id)).size;
   await dlReady;
-  $("cpStamp").textContent = `${isBoda() ? "Álbum de los novios" : "Álbum del evento"} · ${stampOf(new Date(ev.fecha+"T12:00:00"))}`;
+  const ready = photos.filter(isReady).sort((a,b)=>a.ts-b.ts), waiting = photos.filter(p=>!isReady(p)).sort((a,b)=>readyAt(a)-readyAt(b));
+  const d0 = new Date(ev.fecha+"T12:00:00");
+  $("cpTitle").textContent = ev.novios; $("gTitle2").textContent = ev.novios;
+  $("cpDate").textContent = `${d0.getDate()} de ${MESES[d0.getMonth()]} de ${d0.getFullYear()}`;
+  $("gSub").textContent = `${isBoda() ? "Álbum de los novios" : "Álbum del evento"} · Cuarto Oscuro`;
+  // portada: una foto revelada (la de una misión si hay) o el cuarto oscuro con la cuenta regresiva
+  const hero = ready.find(p=>p.misionFoto) || ready[Math.floor(ready.length/2)];
+  $("gHeroBg").style.backgroundImage = hero ? `url("${hero.url}")` : "none";
+  $("gCount").hidden = !waiting.length || ready.length > 0;
+  if(waiting.length && !ready.length){ const t = readyAt(waiting[0]).getTime(); $("gCd").dataset.r = t; $("gCd").textContent = cd(t); }
+  $("gGo").hidden = !ready.length;
+  // colecciones, como pestañas
+  const sd = sides();
+  const sets = [["todas","Todas",ready]];
+  if(isBoda()){ sets.push(["a",`Familia ${sd.a}`,ready.filter(p=>p.lado==="a")], ["b",`Familia ${sd.b}`,ready.filter(p=>p.lado==="b")]); }
+  sets.push(["misiones","Misiones",ready.filter(p=>p.misionFoto)], ["veladas","Veladas",ready.filter(p=>p.velada)]);
+  const vis = sets.filter((x,k)=>k===0 || x[2].length);
+  if(!vis.find(x=>x[0]===galTab)) galTab = "todas";
+  $("gTabs").innerHTML = vis.map(([k,l,a])=>`<button role="tab" data-tab="${k}" aria-selected="${k===galTab}">${esc(l)}<em>${a.length}</em></button>`).join("");
+  $("gTabs").hidden = !ready.length;
+  galList = vis.find(x=>x[0]===galTab)[2];
+  const gs = new Set(photos.map(p=>p.guest_id)).size;
+  $("cpMeta").textContent = !photos.length ? "" : `${ready.length} ${ready.length===1?"foto revelada":"fotos reveladas"} de ${gs} ${gs===1?"invitado":"invitados"}` + (waiting.length ? ` · ${waiting.length} todavía en el cuarto oscuro` : "") + ".";
+  // revelado animado la primera vez que se abre el álbum ya revelado
+  const key = "visto-" + ev.slug, first = ready.length && !store(key);
+  $("cpGrid").classList.toggle("revealing", !!first);
+  $("cpGrid").innerHTML = galList.length ? galList.map((p,i)=>{
+    const sp = specials(p)[0];
+    return `<button class="gi" data-id="${esc(p.id)}" aria-label="Ampliar foto de ${esc(p.guest_name)}, ${hm(new Date(p.ts))}"><img src="${esc(p.url)}" alt="" loading="lazy" style="animation-delay:${first ? Math.min(i*90, 2600) : 0}ms">${sp ? `<span class="gtag">${esc(sp[2]||sp[1])}</span>` : ""}</button>`; }).join("")
+    : `<p class="gempty" style="column-span:all">${photos.length ? `Las fotos siguen en el cuarto oscuro. La primera sale ${hmw(readyAt(waiting[0]))}.` : "Todavía no hay fotos en este rollo."}</p>`;
+  if(first) store(key, "1");
   $("cpZip").hidden = !ready.length || !canDownload();
-  $("cpTitle").textContent = ev.novios;
-  $("cpMeta").textContent = photos.length ? `${ready.length} fotos reveladas de ${gs} ${gs===1?"invitado":"invitados"}.` : "Todavía no hay fotos. Aparecen acá a medida que se revelan.";
-  $("cpGrid").innerHTML = ready.map(p=>`<figure><button data-id="${esc(p.id)}" aria-label="Ampliar foto de ${esc(p.guest_name)}" style="all:unset;cursor:zoom-in;display:block"><img src="${esc(p.url)}" alt="" loading="lazy" style="width:100%;aspect-ratio:1;object-fit:cover;border-radius:4px;display:block"></button><figcaption>${esc(p.guest_name)} · ${hm(new Date(p.ts))}<span class="tags">${tagsHTML(p)}</span></figcaption></figure>`).join("");
   $("cpRank").innerHTML = duelHTML(photos, null);
-  $("cpWait").hidden = !waiting.length; $("cpDemo").hidden = LIVE; $("cpSim").value = off/60e3;
-  if(waiting.length){ $("cpWaitT").textContent = `${waiting.length} ${waiting.length===1?"foto":"fotos"} en el cuarto oscuro`; $("cpWaitTxt").textContent = `La próxima sale a las ${hmw(readyAt(waiting[0]))}.`; }
+  $("cpDemo").hidden = LIVE; $("cpSim").value = off/60e3;
+  $("cpAdmin").hidden = !(LIVE ? adminKey() : true);
 }
+$("gTabs").addEventListener("click", e=>{ const b = e.target.closest("[data-tab]"); if(!b || !curEv) return; galTab = b.dataset.tab; store("visto-"+curEv.slug, "1"); drawCouple(curEv); });
+$("gGo").addEventListener("click", ()=>$("gTop").scrollIntoView({behavior:"smooth"}));
+$("gShare").addEventListener("click", async ()=>{ const u = `${CONFIG.BASE_URL}#album-${CONFIG.evento}`;
+  try{ await navigator.clipboard.writeText(u); toast("Link del álbum copiado"); }catch(e){ toast(u); } });
 
 route();
 if(LIVE) setInterval(async ()=>{

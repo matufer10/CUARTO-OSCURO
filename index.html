@@ -239,6 +239,8 @@ body.galmode main{display:none}
 .gi{all:unset;box-sizing:border-box;display:block;width:100%;margin:0 0 6px;break-inside:avoid;position:relative;cursor:zoom-in;background:#f2f2f2}
 @media(min-width:760px){.gi{margin-bottom:8px}}
 .gi img{width:100%;height:auto;display:block}
+.gcap{display:block;background:#fff;padding:7px 2px 10px;font:13px/1.35 "DM Sans",sans-serif;color:#888}
+.gcap b{color:#333;font-weight:600}.gcap i{display:block;font-style:normal;color:#b5643f;margin-top:2px}
 .gi .gtag{position:absolute;left:8px;top:8px;font:11px "Share Tech Mono",monospace;background:#000b;color:#ffb08a;padding:2px 8px;border-radius:99px}
 .revealing .gi img{animation:devg 2.6s ease-out both}
 @keyframes devg{0%{filter:invert(1) sepia(1) saturate(2) hue-rotate(-20deg) blur(12px) brightness(.35)}55%{filter:sepia(.7) blur(3px) brightness(.75)}100%{filter:none}}
@@ -296,8 +298,8 @@ body.galmode main{display:none}
       <select id="fModo"><option value="junto" selected>Todo el rollo junto, a una hora fija</option><option value="foto">Cada foto, unas horas después de sacarla</option></select>
       <div id="wHrs" hidden><label for="fHrs">Horas de revelado</label><input type="number" id="fHrs" min="0" max="48" step="0.5" value="3"></div>
       <div id="wLab"><label for="fLab">El laboratorio abre <span class="muted small">(por defecto: 12:00 del día siguiente)</span></label><input type="datetime-local" id="fLab"></div>
-      <label for="fMis">Misiones propias (opcional, una por línea)</label>
-      <textarea id="fMis" rows="4" placeholder="Si lo dejás vacío, se usan las misiones del formato.&#10;Ej: Una foto con el producto"></textarea>
+      <label for="fMis">Momentos especiales propios (opcional, uno por línea)</label>
+      <textarea id="fMis" rows="4" placeholder="Si lo dejás vacío, se usan los momentos especiales del formato.&#10;Ej: Una foto con el producto"></textarea>
       <label class="check"><input type="checkbox" id="fVel" checked> Fotos veladas: de vez en cuando una sale con mucha luz, como en los rollos reales</label>
       <p class="small muted" style="margin:0">Si el cierre es más temprano que la apertura, cierra al día siguiente.</p>
       <button class="btn" type="submit">Crear evento y QR</button>
@@ -340,7 +342,7 @@ body.galmode main{display:none}
       </div>
     </div>
     <p class="rolltxt" id="rollTxt"><b id="left">5</b> <span id="leftTxt">fotos por sacar</span></p>
-    <div class="mission" id="mission" hidden><p class="stamp" style="color:#ff8a5c">Tu misión secreta</p><b id="misTxt"></b><p class="small" style="opacity:.75">Nadie más la conoce. <span id="misWho">Los novios la ven</span> en el álbum.</p></div>
+    <div class="mission" id="mission" hidden><p class="stamp" style="color:#ff8a5c">Tu momento especial</p><b id="misTxt"></b><p class="small" style="opacity:.75">Nadie más la conoce. <span id="misWho">Los novios la ven</span> en el álbum.</p></div>
     <div class="shoot">
       <button class="btn" id="openSheet">Sacar foto</button>
       <input type="file" id="shot" accept="image/*" capture="environment" hidden>
@@ -428,7 +430,7 @@ body.galmode main{display:none}
   <div class="panel">
     <h2 id="sheetT">¿Con qué película?</h2>
     <p class="small muted" style="margin:0" id="sheetSub">Elegí y se abre la cámara.</p>
-    <label class="check misopt" id="misOpt" hidden><input type="checkbox" id="misChk"><span>Esta foto es mi misión: <b id="misOptTxt"></b></span></label>
+    <label class="check misopt" id="misOpt" hidden><input type="checkbox" id="misChk"><span>Esta foto es mi momento especial: <b id="misOptTxt"></b></span></label>
     <div class="filmopts" id="films"></div>
     <button class="btn ghost" id="sheetX">Cancelar</button>
   </div>
@@ -2908,12 +2910,12 @@ async function develop(file, f, when, velada, mision){
     x.font = `${fs}px "Share Tech Mono", monospace`; x.textAlign="right"; x.textBaseline="bottom";
     x.shadowColor="rgba(255,90,0,.9)"; x.shadowBlur=fs*.35; x.fillStyle="#ffa040";
     x.fillText(stampFull(when), pad+W-fs*1.1, pad+H-fs*.9);
-    if(mision){   // foto especial: la misión queda impresa en la foto, como la fecha
+    if(mision){   // momento especial: queda impreso en la foto, como la fecha
       x.textAlign = "left"; x.font = `${Math.round(fs*.8)}px "Share Tech Mono", monospace`;
-      let t = "MISION: " + mision.toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
-      const maxW = W*.55; while(x.measureText(t).width > maxW && t.length > 12) t = t.slice(0,-2);
-      if(t.length < ("MISION: " + mision).length) t = t.replace(/\s*\S?$/,"") + "…";
-      x.fillText(t, pad+fs*1.1, pad+H-fs*.9);
+      const up = v => v.toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+      const fit = v => { let t = v; const maxW = W*.55; while(x.measureText(t).width > maxW && t.length > 12) t = t.slice(0,-2); return t.length < v.length ? t.replace(/\s*\S?$/,"") + "…" : t; };
+      x.fillText(fit("MOMENTO ESPECIAL · " + up(guest.name || "")), pad+fs*1.1, pad+H-fs*.9-fs*1.05);   // quién fue el encargado
+      x.fillText(fit(up(mision)), pad+fs*1.1, pad+H-fs*.9);
     }
     x.shadowBlur=0;
   }
@@ -3270,7 +3272,7 @@ function openBox(p){
   boxPhoto = p;
   const i = boxList.findIndex(x=>x.id===p.id);
   $("boxPrev").hidden = i <= 0; $("boxNext").hidden = i < 0 || i >= boxList.length-1;
-  $("boxImg").src = p.url; $("boxCap").textContent = `${p.guest_name} · ${hm(new Date(p.ts))}`;
+  $("boxImg").src = p.url; $("boxCap").textContent = `Foto de ${p.guest_name} · ${hm(new Date(p.ts))}`;
   $("boxTags").innerHTML = tagsHTML(p); $("boxDl").hidden = !canDownload();
   $("box").classList.add("on"); $("boxClose").focus();
 }
@@ -3373,7 +3375,7 @@ async function drawAdmin(){
     const nF = LIVE ? ev.fotos : ph.length, gs = LIVE ? ev.invitados : new Set(ph.map(r=>r.guest_id)).size;
     return `<article class="ev" data-slug="${esc(ev.slug)}">
       <div><span class="chipst ${st}">${lab[st]}</span></div>
-      <h3>${esc(ev.novios)}</h3><p class="meta" style="margin-top:-6px">${(ev.formato||"boda")==="fiesta" ? "Fiesta o evento" : "Boda"}${ev.misiones && ev.misiones.length ? ` · ${ev.misiones.length} misiones propias` : ""}</p>
+      <h3>${esc(ev.novios)}</h3><p class="meta" style="margin-top:-6px">${(ev.formato||"boda")==="fiesta" ? "Fiesta o evento" : "Boda"}${ev.misiones && ev.misiones.length ? ` · ${ev.misiones.length} momentos especiales propios` : ""}</p>
       <p class="meta">${fmtDay(w.start)} · QR activo de ${hm(w.start)} a ${hm(w.end)}<br>${ev.maxFotos} fotos por invitado · ${(ev.modo||"foto")==="junto" ? `revelado junto: ${fmtDay(new Date(ev.labTs || ev.lab))} ${hm(new Date(ev.labTs || ev.lab))}` : `revelado ${ev.horas} h`}${ev.veladas?" · con veladas":""} · ${nF} fotos de ${gs} ${gs===1?"invitado":"invitados"}</p>
       <div class="qrcard">${qrSVG(evLink(ev))}<b>${esc(ev.novios)}</b><span>Escaneá y sacá tus ${ev.maxFotos} fotos</span></div>
       <div class="acts">
@@ -3434,13 +3436,13 @@ $("evList").addEventListener("click", async e=>{
 function paintMission(){
   const done = photos.find(p=>p.guest_id===guest.id && p.misionFoto);
   $("mission").querySelector(".small").textContent = done
-    ? `Misión cumplida: tu foto de las ${hm(new Date(done.ts))} sale con la misión escrita.`
+    ? `Momento especial cumplido: tu foto de las ${hm(new Date(done.ts))} sale con el momento impreso y tu nombre.`
     : `Nadie más la conoce. Cuando la saques, marcala al elegir la película: ${isBoda() ? "los novios" : "los organizadores"} la ven en el álbum.`;
 }
 /* ===== Fotos especiales: llevan su etiqueta, pero siguen en orden de hora ===== */
 function specials(p){
   const t = [];
-  if(p.misionFoto) t.push(["m", `Misión: ${p.mision}`, "Misión"]);
+  if(p.misionFoto) t.push(["m", `Momento especial: ${p.mision}`, "Momento especial"]);
   if(p.velada) t.push(["v","Foto velada"]);
   const mine = photos.filter(x=>x.guest_id===p.guest_id).sort((a,b)=>a.ts-b.ts);
   if(mine.length >= CONFIG.maxFotos && mine[CONFIG.maxFotos-1]?.id === p.id) t.push(["u","Última del rollo"]);
@@ -3454,7 +3456,7 @@ const dlReady = (async()=>{ try{ dl = window.claude && window.claude.use ? await
 const inClaude = () => !!(window.claude && window.claude.use);
 const canDownload = () => !!dl || !inClaude();      // en dominio propio: descarga normal del navegador
 const clean = s => String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^A-Za-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,24) || "invitado";
-const fileName = (p, i) => `${i!=null ? String(i+1).padStart(3,"0")+"_" : ""}${hm(new Date(p.ts)).replace(":","")}_${clean(p.guest_name)}${p.misionFoto?"_mision":""}${p.velada?"_velada":""}.jpg`;
+const fileName = (p, i) => `${i!=null ? String(i+1).padStart(3,"0")+"_" : ""}${hm(new Date(p.ts)).replace(":","")}_${clean(p.guest_name)}${p.misionFoto?"_momento-especial":""}${p.velada?"_velada":""}.jpg`;
 async function saveFile(name, blob){
   if(dl){ try{ await dl.save({filename:name, data:blob}); return true; }
     catch(e){ if(e && e.code==="declined") return false; toast(e && e.code==="host_unavailable" ? "Abrí el álbum en un navegador para descargar" : "No se pudo descargar"); return false; } }
@@ -3516,7 +3518,7 @@ async function drawCouple(ev){
   $("cpTitle").textContent = ev.novios; $("gTitle2").textContent = ev.novios;
   $("cpDate").textContent = `${d0.getDate()} de ${MESES[d0.getMonth()]} de ${d0.getFullYear()}`;
   $("gSub").textContent = `${isBoda() ? "Álbum de los novios" : "Álbum del evento"} · Cuarto Oscuro`;
-  // portada: una foto revelada (la de una misión si hay) o el cuarto oscuro con la cuenta regresiva
+  // portada: una foto revelada (la de un momento especial si hay) o el cuarto oscuro con la cuenta regresiva
   const hero = ready.find(p=>p.misionFoto) || ready[Math.floor(ready.length/2)];
   $("gHeroBg").style.backgroundImage = hero ? `url("${hero.url}")` : "none";
   $("gCount").hidden = !waiting.length || ready.length > 0;
@@ -3526,7 +3528,7 @@ async function drawCouple(ev){
   const sd = sides();
   const sets = [["todas","Todas",ready]];
   if(isBoda()){ sets.push(["a",`Familia ${sd.a}`,ready.filter(p=>p.lado==="a")], ["b",`Familia ${sd.b}`,ready.filter(p=>p.lado==="b")]); }
-  sets.push(["misiones","Misiones",ready.filter(p=>p.misionFoto)], ["veladas","Veladas",ready.filter(p=>p.velada)]);
+  sets.push(["misiones","Momentos especiales",ready.filter(p=>p.misionFoto)], ["veladas","Veladas",ready.filter(p=>p.velada)]);
   const vis = sets.filter((x,k)=>k===0 || x[2].length);
   if(!vis.find(x=>x[0]===galTab)) galTab = "todas";
   $("gTabs").innerHTML = vis.map(([k,l,a])=>`<button role="tab" data-tab="${k}" aria-selected="${k===galTab}">${esc(l)}<em>${a.length}</em></button>`).join("");
@@ -3539,7 +3541,7 @@ async function drawCouple(ev){
   $("cpGrid").classList.toggle("revealing", !!first);
   $("cpGrid").innerHTML = galList.length ? galList.map((p,i)=>{
     const sp = specials(p)[0];
-    return `<button class="gi" data-id="${esc(p.id)}" aria-label="Ampliar foto de ${esc(p.guest_name)}, ${hm(new Date(p.ts))}"><img src="${esc(p.url)}" alt="" loading="lazy" style="animation-delay:${first ? Math.min(i*90, 2600) : 0}ms">${sp ? `<span class="gtag">${esc(sp[2]||sp[1])}</span>` : ""}</button>`; }).join("")
+    return `<button class="gi" data-id="${esc(p.id)}" aria-label="Ampliar foto de ${esc(p.guest_name)}, ${hm(new Date(p.ts))}"><img src="${esc(p.url)}" alt="" loading="lazy" style="animation-delay:${first ? Math.min(i*90, 2600) : 0}ms">${sp ? `<span class="gtag">${esc(sp[2]||sp[1])}</span>` : ""}<span class="gcap">Foto de <b>${esc(p.guest_name)}</b> · ${hm(new Date(p.ts))}${p.misionFoto && p.mision ? `<i>${esc(p.mision)}</i>` : ""}</span></button>`; }).join("")
     : `<p class="gempty" style="column-span:all">${photos.length ? `Las fotos siguen en el cuarto oscuro. La primera sale ${hmw(readyAt(waiting[0]))}.` : "Todavía no hay fotos en este rollo."}</p>`;
   if(first) store(key, "1");
   $("cpZip").hidden = !ready.length || !canDownload();

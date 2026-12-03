@@ -16,7 +16,7 @@ create table if not exists public.events (
   hora_fin    time not null default '06:00',
   tz          text not null default 'America/Asuncion',
   max_fotos   int  not null default 5 check (max_fotos between 1 and 36),
-  modo        text not null default 'foto' check (modo in ('foto','junto')),
+  modo        text not null default 'junto' check (modo in ('foto','junto')),
   horas       numeric not null default 3 check (horas between 0 and 48),
   lab         timestamp,                       -- hora local en que abre el laboratorio (modo 'junto')
   veladas     boolean not null default true,
@@ -164,8 +164,8 @@ begin
   insert into public.events(slug, formato, nombre, fecha, hora_inicio, hora_fin, max_fotos, modo, horas, lab, veladas, misiones)
   values (v_slug, coalesce(p_ev->>'formato','boda'), p_ev->>'novios', (p_ev->>'fecha')::date,
           (p_ev->>'inicio')::time, (p_ev->>'fin')::time, coalesce((p_ev->>'maxFotos')::int, 5),
-          coalesce(p_ev->>'modo','foto'), coalesce((p_ev->>'horas')::numeric, 3),
-          nullif(p_ev->>'lab','')::timestamp, coalesce((p_ev->>'veladas')::boolean, true),
+          coalesce(p_ev->>'modo','junto'), coalesce((p_ev->>'horas')::numeric, 3),
+          coalesce(nullif(p_ev->>'lab','')::timestamp, ((p_ev->>'fecha')::date + 1) + time '12:00'), coalesce((p_ev->>'veladas')::boolean, true),
           coalesce(array(select jsonb_array_elements_text(p_ev->'misiones')), '{}'));
   return (select public.ev_json(e) from public.events e where e.slug = v_slug);
 end $$;

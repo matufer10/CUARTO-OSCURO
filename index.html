@@ -250,9 +250,9 @@ select,input[type=datetime-local],input[type=date],input[type=time],input[type=n
       <div class="row2"><div><label for="fIni">El QR abre</label><input type="time" id="fIni" value="19:00"></div>
         <div><label for="fFin">y cierra</label><input type="time" id="fFin" value="06:00"></div></div>
       <label for="fModo">Revelado</label>
-      <select id="fModo"><option value="foto">Cada foto, unas horas después de sacarla</option><option value="junto">Todo el rollo junto, a una hora fija</option></select>
-      <div id="wHrs"><label for="fHrs">Horas de revelado</label><input type="number" id="fHrs" min="0" max="48" step="0.5" value="3"></div>
-      <div id="wLab" hidden><label for="fLab">El laboratorio abre</label><input type="datetime-local" id="fLab"></div>
+      <select id="fModo"><option value="junto" selected>Todo el rollo junto, a una hora fija</option><option value="foto">Cada foto, unas horas después de sacarla</option></select>
+      <div id="wHrs" hidden><label for="fHrs">Horas de revelado</label><input type="number" id="fHrs" min="0" max="48" step="0.5" value="3"></div>
+      <div id="wLab"><label for="fLab">El laboratorio abre <span class="muted small">(por defecto: 12:00 del día siguiente)</span></label><input type="datetime-local" id="fLab"></div>
       <label for="fMis">Misiones propias (opcional, una por línea)</label>
       <textarea id="fMis" rows="4" placeholder="Si lo dejás vacío, se usan las misiones del formato.&#10;Ej: Una foto con el producto"></textarea>
       <label class="check"><input type="checkbox" id="fVel" checked> Fotos veladas: de vez en cuando una sale con mucha luz, como en los rollos reales</label>
@@ -3288,7 +3288,7 @@ async function drawAdmin(){
     $("loginForm").hidden = true; $("evForm").hidden = false;
     list.sort((a,b)=>String(b.fecha).localeCompare(String(a.fecha)));
   } else { list = Events.all().sort((a,b)=>a.fecha.localeCompare(b.fecha)); rows = await Demo.all(); }
-  { const t = new Date(); $("fFecha").value ||= `${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,"0")}-${String(t.getDate()).padStart(2,"0")}`; }
+  { const t = new Date(); $("fFecha").value ||= `${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,"0")}-${String(t.getDate()).padStart(2,"0")}`; if(!$("fLab").value) defaultLab(); }
   const lab = {soon:"Próximo", live:"En curso", done:"Terminado"};
   $("evList").innerHTML = list.length ? list.map(ev=>{
     const w = windowOf(ev), st = statusOf(ev), ph = rows.filter(r=>r.evento===ev.slug);
@@ -3311,9 +3311,14 @@ async function drawAdmin(){
 $("cpSim").addEventListener("input", e=>{ off = +e.target.value*60e3; $("sim").value = e.target.value; const ev = Events.get(CONFIG.evento); if(ev) drawCouple(ev); });
 $("fFmt").addEventListener("change", ()=>{ const b = $("fFmt").value==="boda";
   $("fNovL").textContent = b ? "Novios" : "Nombre del evento"; $("fNov").placeholder = b ? "Lucía & Tomás" : "Cumple 40 de Caro · Fin de año Empresa X"; });
+// revelado por defecto: todo junto, a las 12:00 del día siguiente al evento
+let labTouched = false;
+function defaultLab(){ if(!$("fFecha").value) return; const t = new Date($("fFecha").value+"T12:00:00"); t.setDate(t.getDate()+1);
+  $("fLab").value = `${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,"0")}-${String(t.getDate()).padStart(2,"0")}T12:00`; }
+$("fFecha").addEventListener("change", ()=>{ if(!labTouched) defaultLab(); });
+$("fLab").addEventListener("input", ()=>{ labTouched = true; });
 $("fModo").addEventListener("change", ()=>{ const j = $("fModo").value==="junto"; $("wHrs").hidden = j; $("wLab").hidden = !j;
-  if(j && !$("fLab").value && $("fFecha").value){ const t = new Date($("fFecha").value+"T11:00:00"); t.setDate(t.getDate()+1);
-    $("fLab").value = `${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,"0")}-${String(t.getDate()).padStart(2,"0")}T11:00`; } });
+  if(j && !$("fLab").value) defaultLab(); });
 $("evForm").addEventListener("submit", async e=>{
   e.preventDefault();
   const novios = $("fNov").value.trim(), fecha = $("fFecha").value, inicio = $("fIni").value, fin = $("fFin").value;

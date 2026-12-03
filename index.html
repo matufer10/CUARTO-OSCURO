@@ -377,7 +377,7 @@ body.galmode main{display:none}
         <button class="flip" id="flip" aria-label="Cambiar de cámara">↺</button></div>
       <button class="btn" id="snap" hidden>Disparar</button>
       <button class="btn ghost" id="camX" hidden>Cancelar</button>
-      <p class="small muted" style="margin:0;text-align:center">Se abre la cámara de tu teléfono. La foto va directo al rollo: no se guarda en tu galería.</p>
+      <p class="small muted" style="margin:0;text-align:center">Se abre la cámara de tu teléfono: sacá la foto y tocá <b>«Usar foto»</b>. Va directo al rollo y no se guarda en tu galería.</p>
     </div>
     <div class="dev" id="dev" hidden>
       <p class="stamp" id="devTxt" style="margin:0">Revelando…</p>
@@ -454,7 +454,7 @@ body.galmode main{display:none}
 <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetT">
   <div class="panel">
     <h2 id="sheetT">¿Con qué película?</h2>
-    <p class="small muted" style="margin:0" id="sheetSub">Elegí y se abre la cámara.</p>
+    <p class="small muted" style="margin:0" id="sheetSub">Elegí y se abre la cámara. Después de sacar, tocá «Usar foto».</p>
     <label class="check misopt" id="misOpt" hidden><input type="checkbox" id="misChk"><span>Esta foto es mi momento especial: <b id="misOptTxt"></b></span></label>
     <div class="filmopts" id="films"></div>
     <button class="btn ghost" id="sheetX">Cancelar</button>
@@ -3205,7 +3205,7 @@ $("openSheet").addEventListener("click", ()=>{
   const last = CONFIG.maxFotos - photos.filter(p=>p.guest_id===guest.id).length === 1;
   document.querySelector("#sheet .panel").classList.toggle("last", last);
   $("sheetT").textContent = last ? "Última foto del rollo" : "¿Con qué película?";
-  $("sheetSub").textContent = last ? "Te queda 1. Elegila bien: no hay otra." : "Elegí y se abre la cámara.";
+  $("sheetSub").textContent = last ? "Te queda 1. Elegila bien: no hay otra." : "Elegí y se abre la cámara. Después de sacar, tocá «Usar foto».";
   const used = photos.some(p=>p.guest_id===guest.id && p.misionFoto);
   $("misOpt").hidden = used; $("misChk").checked = false; $("misOptTxt").textContent = missionFor(CONFIG.evento);
   $("misOpt").querySelector("span").firstChild.textContent = isPortada() ? "Esta foto es la " : "Esta foto es mi momento especial: ";

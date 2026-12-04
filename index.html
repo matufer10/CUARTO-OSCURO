@@ -135,6 +135,14 @@ select,input[type=datetime-local],input[type=date],input[type=time],input[type=n
 .grp .momadd input{background:var(--card)}
 .grp .mom{min-height:34px;padding:4px}
 .grpq{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.flabel{margin:8px 0 0;font-size:15px;color:var(--ink)}
+.momtools{display:flex;gap:18px;flex-wrap:wrap}
+.mom input.momt{flex:1;min-width:0;border:1px solid transparent;background:transparent;font:15px/1.35 "DM Sans",sans-serif;color:var(--ink);padding:5px 6px;border-radius:8px}
+.mom input.momt:hover{border-color:var(--line)}.mom input.momt:focus{outline:none;border-color:var(--acc);background:var(--card)}
+.mom.off input.momt{text-decoration:line-through;color:var(--soft)}
+.grph input{flex:1;min-width:0;font:400 20px "DM Serif Display",serif;border:1px solid transparent;background:transparent;color:var(--ink);padding:2px 6px;border-radius:8px}
+.grph input:hover{border-color:var(--line)}.grph input:focus{outline:none;border-color:var(--acc);background:var(--card)}
+.adminform.editing{box-shadow:0 0 0 2px var(--acc)}
 .momadd{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-top:4px}
 .momadd input{width:100%;min-height:46px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);font:16px "DM Sans",sans-serif;padding:0 12px}
 .momadd .btn{min-height:46px;width:auto}
@@ -317,18 +325,23 @@ body.galmode main{display:none}
       <button class="btn" type="submit">Entrar</button>
     </form>
     <form class="dev on adminform" id="evForm" novalidate>
-      <h2 style="font-size:24px">Nuevo evento</h2>
+      <h2 style="font-size:24px" id="fTitle">Nuevo evento</h2>
       <label for="fFmt">Formato</label>
       <select id="fFmt"><option value="boda">Boda · novios, familias que compiten</option><option value="fiesta">Fiesta o evento · particular, de marca o de trabajo</option></select>
       <label for="fNov" id="fNovL">Novios</label><input type="text" id="fNov" maxlength="50" placeholder="Lucía & Tomás">
-      <div class="row2"><div><label for="fFecha">Fecha</label><input type="date" id="fFecha"></div>
-        <div><label for="fMax">Fotos por invitado</label><input type="number" id="fMax" min="1" max="36" value="5"></div></div>
-      <div class="row2"><div><label for="fIni">El QR abre</label><input type="time" id="fIni" value="19:00"></div>
-        <div><label for="fFin">y cierra</label><input type="time" id="fFin" value="06:00"></div></div>
+      <p class="flabel">Empieza <span class="muted small">(el QR se abre)</span></p>
+      <div class="row2"><div><label for="fFecha" class="small muted">Fecha</label><input type="text" class="fdate" id="fFecha" inputmode="numeric" placeholder="DD/MM/AAAA" maxlength="10" autocomplete="off"></div>
+        <div><label for="fIni" class="small muted">Hora (24 h)</label><input type="text" class="ftime" id="fIni" inputmode="numeric" placeholder="HH:MM" maxlength="5" value="19:00" autocomplete="off"></div></div>
+      <p class="flabel">Termina <span class="muted small">(el QR se cierra)</span></p>
+      <div class="row2"><div><label for="fFechaFin" class="small muted">Fecha</label><input type="text" class="fdate" id="fFechaFin" inputmode="numeric" placeholder="DD/MM/AAAA" maxlength="10" autocomplete="off"></div>
+        <div><label for="fFin" class="small muted">Hora (24 h)</label><input type="text" class="ftime" id="fFin" inputmode="numeric" placeholder="HH:MM" maxlength="5" value="04:00" autocomplete="off"></div></div>
+      <label for="fMax">Fotos por invitado</label><input type="number" id="fMax" min="1" max="36" value="5">
       <label for="fModo">Revelado</label>
       <select id="fModo"><option value="junto" selected>Todo el rollo junto, a una hora fija</option><option value="foto">Cada foto, unas horas después de sacarla</option></select>
       <div id="wHrs" hidden><label for="fHrs">Horas de revelado</label><input type="number" id="fHrs" min="0" max="48" step="0.5" value="3"></div>
-      <div id="wLab"><label for="fLab">El laboratorio abre <span class="muted small">(por defecto: 12:00 del día siguiente)</span></label><input type="datetime-local" id="fLab"></div>
+      <div id="wLab"><p class="flabel">El laboratorio abre <span class="muted small">(por defecto: 12:00 del día siguiente)</span></p>
+        <div class="row2"><div><label for="fLabD" class="small muted">Fecha</label><input type="text" class="fdate" id="fLabD" inputmode="numeric" placeholder="DD/MM/AAAA" maxlength="10" autocomplete="off"></div>
+          <div><label for="fLabH" class="small muted">Hora (24 h)</label><input type="text" class="ftime" id="fLabH" inputmode="numeric" placeholder="HH:MM" maxlength="5" value="12:00" autocomplete="off"></div></div></div>
       <fieldset class="moms" id="grpBox" hidden>
         <legend>Grupos <span class="muted small">(opcional)</span></legend>
         <p class="small muted" style="margin:0 0 6px">Ej: Admin, Marketing, Ventas. Cada invitado elige su grupo al entrar y compiten entre ellos. Cada grupo puede tener sus propios momentos especiales.</p>
@@ -346,11 +359,11 @@ body.galmode main{display:none}
           <input type="text" id="momNew" maxlength="100" placeholder="Agregar uno propio · Ej: Una foto con el producto" aria-label="Nuevo momento especial">
           <button type="button" class="btn ghost" id="momAddBtn">Agregar</button>
         </div>
-        <button type="button" class="linkbtn" id="momAll">Tildar todos</button>
+        <div class="momtools"><button type="button" class="linkbtn" id="momAll">Tildar todos</button><button type="button" class="linkbtn" id="momNone">Destildar todos</button></div>
       </fieldset>
       <label class="check"><input type="checkbox" id="fVel" checked> Fotos veladas: de vez en cuando una sale con mucha luz, como en los rollos reales</label>
-      <p class="small muted" style="margin:0">Si el cierre es más temprano que la apertura, cierra al día siguiente.</p>
-      <button class="btn" type="submit">Crear evento y QR</button>
+      <button class="btn" type="submit" id="fSubmit">Crear evento y QR</button>
+      <button class="btn ghost" type="button" id="fCancel" hidden>Cancelar edición</button>
     </form>
     <div id="evList" class="evlist"></div>
     <p class="note small" id="adminNote">Demo: los eventos y las fotos se guardan en este teléfono.</p>
@@ -2896,6 +2909,7 @@ const Events = {
 };
 function windowOf(ev){
   if(ev.start && ev.end) return {start:new Date(ev.start), end:new Date(ev.end)};
+  if(ev.fechaFin) return {start:new Date(`${ev.fecha}T${ev.inicio}:00`), end:new Date(`${ev.fechaFin}T${ev.fin}:00`)};
   const start = new Date(`${ev.fecha}T${ev.inicio}:00`), end = new Date(`${ev.fecha}T${ev.fin}:00`);
   if(end <= start) end.setDate(end.getDate()+1);
   return {start, end};
@@ -3506,7 +3520,7 @@ async function drawAdmin(){
     $("loginForm").hidden = true; $("evForm").hidden = false;
     list.sort((a,b)=>String(b.fecha).localeCompare(String(a.fecha)));
   } else { list = Events.all().sort((a,b)=>a.fecha.localeCompare(b.fecha)); rows = await Demo.all(); }
-  { const t = new Date(); $("fFecha").value ||= `${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,"0")}-${String(t.getDate()).padStart(2,"0")}`; if(!$("fLab").value) defaultLab(); }
+  adminEvents = list;
   const lab = {soon:"Próximo", live:"En curso", done:"Terminado"};
   $("evList").innerHTML = list.length ? list.map(ev=>{
     const w = windowOf(ev), st = statusOf(ev), ph = rows.filter(r=>r.evento===ev.slug);
@@ -3522,18 +3536,40 @@ async function drawAdmin(){
         <button class="btn ghost" data-png="${esc(ev.slug)}" data-name="${esc(ev.novios)}" data-n="${ev.maxFotos}">Descargar QR</button>
         <button class="btn ghost" data-copy="${esc(evLink(ev))}">Copiar link QR</button>
         <button class="btn ghost" data-copy="${esc(albumLink(ev))}">Copiar link álbum</button>
+        <button class="btn ghost" data-edit="${esc(ev.slug)}" style="grid-column:1/-1">Editar evento</button>
         <button class="btn ghost del" data-del="${esc(ev.slug)}">Eliminar evento</button>
       </div></article>`; }).join("")
     : `<p class="empty muted">Todavía no hay eventos. Creá el primero arriba.</p>`;
 }
 $("cpSim").addEventListener("input", e=>{ off = +e.target.value*60e3; $("sim").value = e.target.value; if(curEv) drawCouple(curEv); });
-/* Grupos (fiestas y eventos): cada uno con sus momentos especiales */
+/* ===== Formulario de evento: crear y editar ===== */
+// fechas DD/MM/AAAA y horas 24 h, iguales en cualquier teléfono
+const pad2 = n => String(n).padStart(2,"0");
+const isoOf = d => `${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())}`;
+const dmyToIso = v => { const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec((v||"").trim()); if(!m) return ""; const d = new Date(+m[3], +m[2]-1, +m[1]);
+  return d.getDate()===+m[1] && d.getMonth()===+m[2]-1 ? `${m[3]}-${m[2]}-${m[1]}` : ""; };
+const isoToDmy = v => v ? `${v.slice(8,10)}/${v.slice(5,7)}/${v.slice(0,4)}` : "";
+const hhmmOk = v => /^([01]\d|2[0-3]):[0-5]\d$/.test(v||"");
+const addDaysIso = (iso, n) => { const d = new Date(iso+"T12:00:00"); d.setDate(d.getDate()+n); return isoOf(d); };
+document.querySelectorAll(".fdate").forEach(el=>el.addEventListener("input", ()=>{ const d = el.value.replace(/\D/g,"").slice(0,8);
+  el.value = d.length > 4 ? `${d.slice(0,2)}/${d.slice(2,4)}/${d.slice(4)}` : d.length > 2 ? `${d.slice(0,2)}/${d.slice(2)}` : d; }));
+document.querySelectorAll(".ftime").forEach(el=>{ el.addEventListener("input", ()=>{ const d = el.value.replace(/\D/g,"").slice(0,4);
+  el.value = d.length > 2 ? `${d.slice(0,2)}:${d.slice(2)}` : d; });
+  el.addEventListener("blur", ()=>{ const d = el.value.replace(/\D/g,""); if(d.length===1 || d.length===2) el.value = `${pad2(Math.min(23,+d))}:00`; else if(d.length===3) el.value = `0${d[0]}:${d.slice(1)}`; }); });
+let finTouched = false, labTouched = false;
+$("fFechaFin").addEventListener("input", ()=>{ finTouched = true; });
+$("fLabD").addEventListener("input", ()=>{ labTouched = true; });
+$("fFecha").addEventListener("input", ()=>{ const iso = dmyToIso($("fFecha").value); if(!iso) return;
+  if(!finTouched) $("fFechaFin").value = isoToDmy(addDaysIso(iso, 1));
+  if(!labTouched) $("fLabD").value = isoToDmy(addDaysIso(iso, 1)); });
+
+/* Grupos (fiestas y eventos): cada uno con sus momentos especiales; todo se edita en el lugar */
 let grps = [];   // {id, nombre, misiones:[]}
 function drawGrps(){
-  $("grpList").innerHTML = grps.map((g,i)=>`<div class="grp"><div class="grph"><b>${esc(g.nombre)}</b><button type="button" class="x" data-gx="${i}" aria-label="Quitar grupo ${esc(g.nombre)}">×</button></div>
-    ${g.misiones.map((m,j)=>`<div class="mom"><span>${esc(m)}</span><button type="button" class="x" data-gmx="${i}:${j}" aria-label="Quitar">×</button></div>`).join("") || `<p class="small muted" style="margin:0">Sin momentos propios: usa los de todos.</p>`}
+  $("grpList").innerHTML = grps.map((g,i)=>`<div class="grp"><div class="grph"><input data-gn="${i}" value="${esc(g.nombre)}" maxlength="30" aria-label="Nombre del grupo"><button type="button" class="x" data-gx="${i}" aria-label="Quitar grupo ${esc(g.nombre)}">×</button></div>
+    ${g.misiones.map((m,j)=>`<div class="mom"><input class="momt" data-gmt="${i}:${j}" value="${esc(m)}" maxlength="100" aria-label="Momento de ${esc(g.nombre)}"><button type="button" class="x" data-gmx="${i}:${j}" aria-label="Quitar">×</button></div>`).join("") || `<p class="small muted" style="margin:0">Sin momentos propios: usa los de todos.</p>`}
     <div class="momadd"><input type="text" maxlength="100" id="gm${i}" placeholder="Momento de ${esc(g.nombre)}" aria-label="Nuevo momento para ${esc(g.nombre)}"><button type="button" class="btn ghost" data-gadd="${i}">Agregar</button></div></div>`).join("");
-  $("momLeg").textContent = grps.length ? "Momentos para todos los grupos" : "Momentos especiales";
+  $("momLeg").textContent = grps.length && $("fFmt").value==="fiesta" ? "Momentos para todos los grupos" : "Momentos especiales";
 }
 function addGrpMom(i){ const inp = $("gm"+i), t = inp.value.trim(); if(!t) return inp.focus(); grps[i].misiones.push(t); drawGrps(); $("gm"+i)?.focus(); }
 $("grpList").addEventListener("click", e=>{
@@ -3541,70 +3577,114 @@ $("grpList").addEventListener("click", e=>{
   const y = e.target.closest("[data-gmx]"); if(y){ const [i,j] = y.dataset.gmx.split(":").map(Number); grps[i].misiones.splice(j,1); return drawGrps(); }
   const a = e.target.closest("[data-gadd]"); if(a) addGrpMom(+a.dataset.gadd);
 });
-$("grpList").addEventListener("keydown", e=>{ if(e.key==="Enter" && e.target.id?.startsWith("gm")){ e.preventDefault(); addGrpMom(+e.target.id.slice(2)); } });
+$("grpList").addEventListener("input", e=>{
+  if(e.target.dataset.gn !== undefined) grps[+e.target.dataset.gn].nombre = e.target.value;
+  if(e.target.dataset.gmt !== undefined){ const [i,j] = e.target.dataset.gmt.split(":").map(Number); grps[i].misiones[j] = e.target.value; }
+});
+$("grpList").addEventListener("keydown", e=>{ if(e.key==="Enter"){ e.preventDefault(); if(e.target.id?.startsWith("gm")) addGrpMom(+e.target.id.slice(2)); } });
 const addGrp = () => { const t = $("grpNew").value.trim(); if(!t) return $("grpNew").focus();
-  if(grps.some(g=>g.nombre.toLowerCase()===t.toLowerCase())) return toast("Ese grupo ya existe");
+  if(grps.some(g=>g.nombre.trim().toLowerCase()===t.toLowerCase())) return toast("Ese grupo ya existe");
   if(grps.length >= 12) return toast("Máximo 12 grupos");
   let n = 1; while(grps.some(g=>g.id==="g"+n)) n++;
   grps.push({id:"g"+n, nombre:t, misiones:[]}); $("grpNew").value = ""; drawGrps(); $("grpNew").focus(); };
 $("grpAddBtn").addEventListener("click", addGrp);
 $("grpNew").addEventListener("keydown", e=>{ if(e.key==="Enter"){ e.preventDefault(); addGrp(); } });
-const syncGrpBox = () => { $("grpBox").hidden = $("fFmt").value !== "fiesta"; };
-$("fFmt").addEventListener("change", syncGrpBox);
+const syncGrpBox = () => { $("grpBox").hidden = $("fFmt").value !== "fiesta"; drawGrps(); };
 
-/* Momentos especiales del evento: los del formato (tildables) + los propios */
+/* Momentos especiales del evento: los del formato (tildables y editables) + los propios */
 let moms = [];   // {t, on, propio}
-function resetMoms(){ const base = $("fFmt").value==="boda" ? MISIONES : MISIONES_FIESTA; const propios = moms.filter(m=>m.propio); moms = [...base.map(t=>({t, on:true})), ...propios]; drawMoms(); }
+function baseMoms(){ return $("fFmt").value==="boda" ? MISIONES : MISIONES_FIESTA; }
+function resetMoms(){ const propios = moms.filter(m=>m.propio); moms = [...baseMoms().map(t=>({t, on:true})), ...propios]; drawMoms(); }
 function drawMoms(){
-  $("momList").innerHTML = moms.map((m,i)=>`<label class="mom${m.on?"":" off"}"><input type="checkbox" data-mi="${i}"${m.on?" checked":""}><span>${esc(m.t)}${m.propio?"<em>propio</em>":""}</span>${m.propio?`<button type="button" class="x" data-mx="${i}" aria-label="Quitar">×</button>`:""}</label>`).join("");
-  const n = moms.filter(m=>m.on).length; $("momCount").textContent = `· ${n} de ${moms.length} activos`;
+  $("momList").innerHTML = moms.map((m,i)=>`<div class="mom${m.on?"":" off"}"><input type="checkbox" data-mi="${i}"${m.on?" checked":""} aria-label="Usar este momento"><input class="momt" data-mt="${i}" value="${esc(m.t)}" maxlength="100" aria-label="Momento especial">${m.propio?`<em>propio</em><button type="button" class="x" data-mx="${i}" aria-label="Quitar">×</button>`:""}</div>`).join("");
+  countMoms();
 }
-$("momList").addEventListener("change", e=>{ const c = e.target.closest("[data-mi]"); if(!c) return; moms[+c.dataset.mi].on = c.checked; drawMoms(); });
+const countMoms = () => { const n = moms.filter(m=>m.on && m.t.trim()).length; $("momCount").textContent = `· ${n} de ${moms.length} activos`; };
+$("momList").addEventListener("change", e=>{ const c = e.target.closest("[data-mi]"); if(!c) return; moms[+c.dataset.mi].on = c.checked; c.parentElement.classList.toggle("off", !c.checked); countMoms(); });
+$("momList").addEventListener("input", e=>{ const t = e.target.closest("[data-mt]"); if(!t) return; moms[+t.dataset.mt].t = t.value; countMoms(); });
 $("momList").addEventListener("click", e=>{ const x = e.target.closest("[data-mx]"); if(!x) return; e.preventDefault(); moms.splice(+x.dataset.mx, 1); drawMoms(); });
 const addMom = () => { const t = $("momNew").value.trim(); if(!t) return $("momNew").focus();
-  if(moms.some(m=>m.t.toLowerCase()===t.toLowerCase())) return toast("Ese momento ya está en la lista");
+  if(moms.some(m=>m.t.trim().toLowerCase()===t.toLowerCase())) return toast("Ese momento ya está en la lista");
   moms.push({t, on:true, propio:true}); $("momNew").value = ""; drawMoms(); $("momNew").focus(); };
 $("momAddBtn").addEventListener("click", addMom);
 $("momNew").addEventListener("keydown", e=>{ if(e.key==="Enter"){ e.preventDefault(); addMom(); } });
 $("momAll").addEventListener("click", ()=>{ moms.forEach(m=>m.on=true); drawMoms(); });
-resetMoms();
-$("fFmt").addEventListener("change", resetMoms);
-$("fFmt").addEventListener("change", ()=>{ const b = $("fFmt").value==="boda";
-  $("fNovL").textContent = b ? "Novios" : "Nombre del evento"; $("fNov").placeholder = b ? "Lucía & Tomás" : "Cumple 40 de Caro · Fin de año Empresa X"; });
-// revelado por defecto: todo junto, a las 12:00 del día siguiente al evento
-let labTouched = false;
-function defaultLab(){ if(!$("fFecha").value) return; const t = new Date($("fFecha").value+"T12:00:00"); t.setDate(t.getDate()+1);
-  $("fLab").value = `${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,"0")}-${String(t.getDate()).padStart(2,"0")}T12:00`; }
-$("fFecha").addEventListener("change", ()=>{ if(!labTouched) defaultLab(); });
-$("fLab").addEventListener("input", ()=>{ labTouched = true; });
-$("fModo").addEventListener("change", ()=>{ const j = $("fModo").value==="junto"; $("wHrs").hidden = j; $("wLab").hidden = !j;
-  if(j && !$("fLab").value) defaultLab(); });
+$("momNone").addEventListener("click", ()=>{ moms.forEach(m=>m.on=false); drawMoms(); });
+const fmtLabels = () => { const b = $("fFmt").value==="boda";
+  $("fNovL").textContent = b ? "Novios" : "Nombre del evento"; $("fNov").placeholder = b ? "Lucía & Tomás" : "Cumple 40 de Caro · Fin de año Empresa X"; };
+$("fFmt").addEventListener("change", ()=>{ resetMoms(); syncGrpBox(); fmtLabels(); });
+const syncModo = () => { const j = $("fModo").value==="junto"; $("wHrs").hidden = j; $("wLab").hidden = !j; };
+$("fModo").addEventListener("change", syncModo);
+
+let editSlug = null, adminEvents = [];
+function resetForm(){
+  editSlug = null; finTouched = labTouched = false;
+  const hoy = isoOf(new Date());
+  $("fFmt").value = "boda"; $("fNov").value = ""; $("fFecha").value = isoToDmy(hoy); $("fIni").value = "19:00";
+  $("fFechaFin").value = isoToDmy(addDaysIso(hoy, 1)); $("fFin").value = "04:00"; $("fMax").value = 5;
+  $("fModo").value = "junto"; $("fHrs").value = 3; $("fLabD").value = isoToDmy(addDaysIso(hoy, 1)); $("fLabH").value = "12:00"; $("fVel").checked = true;
+  moms = []; resetMoms(); grps = []; syncGrpBox(); fmtLabels(); syncModo();
+  $("fTitle").textContent = "Nuevo evento"; $("fSubmit").textContent = "Crear evento y QR"; $("fCancel").hidden = true; $("evForm").classList.remove("editing");
+}
+function editEvent(ev){
+  editSlug = ev.slug; finTouched = labTouched = true;
+  $("fFmt").value = ev.formato || "boda"; fmtLabels();
+  $("fNov").value = ev.novios; $("fFecha").value = isoToDmy(ev.fecha); $("fIni").value = ev.inicio;
+  const w = windowOf(ev); $("fFechaFin").value = isoToDmy(ev.fechaFin || isoOf(w.end)); $("fFin").value = ev.fin;
+  $("fMax").value = ev.maxFotos; $("fModo").value = ev.modo || "foto"; $("fHrs").value = ev.horas;
+  const lab = ev.lab || `${addDaysIso(ev.fecha,1)}T12:00`; $("fLabD").value = isoToDmy(lab.slice(0,10)); $("fLabH").value = lab.slice(11,16);
+  $("fVel").checked = ev.veladas !== false;
+  const usados = ev.misiones && ev.misiones.length ? ev.misiones : null, base = baseMoms();
+  moms = base.map(t=>({t, on: usados ? usados.includes(t) : true})).concat((usados || []).filter(t=>!base.includes(t)).map(t=>({t, on:true, propio:true})));
+  drawMoms();
+  grps = JSON.parse(JSON.stringify(ev.grupos || [])); syncGrpBox(); syncModo();
+  $("fTitle").textContent = `Editar: ${ev.novios}`; $("fSubmit").textContent = "Guardar cambios"; $("fCancel").hidden = false; $("evForm").classList.add("editing");
+  $("evForm").scrollIntoView({behavior:"smooth", block:"start"});
+}
+$("fCancel").addEventListener("click", resetForm);
 $("evForm").addEventListener("submit", async e=>{
   e.preventDefault();
-  const novios = $("fNov").value.trim(), fecha = $("fFecha").value, inicio = $("fIni").value, fin = $("fFin").value;
+  const novios = $("fNov").value.trim(), formato = $("fFmt").value;
+  const fecha = dmyToIso($("fFecha").value), fechaFin = dmyToIso($("fFechaFin").value), inicio = $("fIni").value, fin = $("fFin").value;
   const maxFotos = Math.max(1, Math.min(36, parseInt($("fMax").value)||5)), horas = Math.max(0, Math.min(48, parseFloat($("fHrs").value)||0));
-  const formato = $("fFmt").value;
   if(!novios){ $("fNov").focus(); return toast(formato==="boda" ? "Poné los nombres de los novios" : "Poné el nombre del evento"); }
-  if(!fecha || !inicio || !fin) return toast("Completá fecha y horario");
-  const modo = $("fModo").value, lab = $("fLab").value, veladas = $("fVel").checked;
-  if(modo==="junto" && !lab){ $("fLab").focus(); return toast("Elegí cuándo abre el laboratorio"); }
-  const misiones = moms.filter(m=>m.on).map(m=>m.t).slice(0,60);
+  if(!fecha){ $("fFecha").focus(); return toast("Fecha de inicio: DD/MM/AAAA"); }
+  if(!hhmmOk(inicio)){ $("fIni").focus(); return toast("Hora de inicio: HH:MM, de 00:00 a 23:59"); }
+  if(!fechaFin){ $("fFechaFin").focus(); return toast("Fecha de fin: DD/MM/AAAA"); }
+  if(!hhmmOk(fin)){ $("fFin").focus(); return toast("Hora de fin: HH:MM, de 00:00 a 23:59"); }
+  if(`${fechaFin}T${fin}` <= `${fecha}T${inicio}`){ $("fFechaFin").focus(); return toast("El fin tiene que ser después del inicio"); }
+  const modo = $("fModo").value, veladas = $("fVel").checked;
+  let lab = "";
+  if(modo==="junto"){ const d = dmyToIso($("fLabD").value), h = $("fLabH").value;
+    if(!d || !hhmmOk(h)){ $("fLabD").focus(); return toast("Laboratorio: fecha DD/MM/AAAA y hora HH:MM"); }
+    lab = `${d}T${h}`; }
+  const misiones = [...new Set(moms.filter(m=>m.on && m.t.trim()).map(m=>m.t.trim()))].slice(0,60);
   if(!misiones.length) return toast("Dejá al menos un momento especial activo");
-  let slug;
+  const grupos = formato==="fiesta" ? grps.filter(g=>g.nombre.trim()).map(g=>({id:g.id, nombre:g.nombre.trim(), misiones:g.misiones.map(m=>m.trim()).filter(Boolean)})) : [];
+  const evData = {formato, novios, fecha, fechaFin, inicio, fin, maxFotos, horas, modo, lab, veladas, misiones, grupos};
+  let slug = editSlug;
   if(LIVE){
-    try{ slug = (await api("admin_create_event", {p_key:adminKey(), p_ev:{formato, novios, fecha, inicio, fin, maxFotos, horas, modo, lab: modo==="junto" ? lab : "", veladas, misiones, grupos: formato==="fiesta" ? grps : []}})).slug; }
-    catch(e){ return toast(e.message); }
+    try{
+      if(editSlug) await api("admin_update_event", {p_key:adminKey(), p_slug:editSlug, p_ev:evData});
+      else slug = (await api("admin_create_event", {p_key:adminKey(), p_ev:evData})).slug;
+    }catch(e){ return toast(e.message); }
   } else {
-    slug = `${slugify(novios)}-${fecha.slice(2).replace(/-/g,"")}-${Math.random().toString(36).slice(2,5)}`;
-    const list = Events.all(); list.push({slug, formato, misiones, grupos: formato==="fiesta" ? grps : [], novios, fecha, inicio, fin, maxFotos, horas, modo, lab: modo==="junto" ? lab : "", veladas, creado: Date.now()}); Events.save(list);
+    const list = Events.all();
+    if(editSlug){ const k = list.findIndex(x=>x.slug===editSlug); if(k>=0) list[k] = {...list[k], ...evData}; }
+    else { slug = `${slugify(novios)}-${fecha.slice(2).replace(/-/g,"")}-${Math.random().toString(36).slice(2,5)}`; list.push({slug, ...evData, creado: Date.now()}); }
+    Events.save(list);
   }
-  $("fNov").value = ""; moms = []; resetMoms(); grps = []; drawGrps(); toast("Evento creado con su QR"); await drawAdmin();
+  const editado = !!editSlug;
+  resetForm(); toast(editado ? "Cambios guardados" : "Evento creado con su QR"); await drawAdmin();
   document.querySelector(`[data-slug="${slug}"]`)?.scrollIntoView({behavior:"smooth", block:"start"});
 });
+resetForm();
 $("evList").addEventListener("click", async e=>{
   const q = e.target.closest("[data-png]");
   if(q){ const blob = await qrPNG(`${CONFIG.BASE_URL}#${q.dataset.png}`, q.dataset.name, q.dataset.n);
     if(await saveFile(`QR_${clean(q.dataset.name)}.png`, blob)) toast("QR descargado: listo para imprimir"); return; }
+  const ed = e.target.closest("[data-edit]");
+  if(ed){ const ev = adminEvents.find(x=>x.slug===ed.dataset.edit); if(ev) editEvent(ev); return; }
   const c = e.target.closest("[data-copy]");
   if(c){ try{ await navigator.clipboard.writeText(c.dataset.copy); toast("Link copiado"); }catch(err){ toast(c.dataset.copy); } return; }
   const b = e.target.closest("[data-del]"); if(!b) return;

@@ -382,3 +382,72 @@ begin
   end if;
   return jsonb_build_object('guest_id', g.guest_id, 'name', g.name, 'email', g.email, 'lado', g.lado, 'mision', g.mision, 'portada', g.portada);
 end $$;
+
+alter table public.events add column if not exists fecha_fin date;
+
+create or replace function public.ev_end(e public.events) returns timestamptz
+language sql stable as $$
+  select case when e.fecha_fin is not null then (e.fecha_fin + e.hora_fin) at time zone e.tz
+    else ((e.fecha + e.hora_fin) + case when e.hora_fin <= e.hora_inicio then interval '1 day' else interval '0' end) at time zone e.tz end
+$$;
+
+create or replace function public.ev_json(e public.events) returns jsonb
+language sql stable as $$
+  select jsonb_build_object(
+    'slug', e.slug, 'formato', e.formato, 'novios', e.nombre, 'fecha', e.fecha,
+    'fechaFin', coalesce(e.fecha_fin, (public.ev_end(e) at time zone e.tz)::date),
+    'inicio', to_char(e.hora_inicio,'HH24:MI'), 'fin', to_char(e.hora_fin,'HH24:MI'),
+    'start', public.ev_start(e), 'end', public.ev_end(e),
+    'maxFotos', e.max_fotos, 'modo', e.modo, 'horas', e.horas,
+    'lab', case when e.lab is null then null else to_char(e.lab,'YYYY-MM-DD"T"HH24:MI') end,
+    'labTs', case when e.lab is null then null else e.lab at time zone e.tz end,
+    'veladas', e.veladas, 'misiones', to_jsonb(e.misiones), 'grupos', e.grupos)
+$$;
+
+create or replace function public.admin_create_event(p_key text, p_ev jsonb) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare v_slug text; base text; v_grupos jsonb;
+begin
+  if not public.is_admin(p_key) then raise exception 'clave_incorrecta'; end if;
+  base := trim(both '-' from regexp_replace(lower(translate(p_ev->>'novios','áéíóúüñÁÉÍÓÚÜÑ&','aeiouunaeiouun ')), '[^a-z0-9]+', '-', 'g'));
+  v_slug := left(base, 30) || '-' || to_char((p_ev->>'fecha')::date, 'YYMMDD') || '-' || substr(md5(random()::text), 1, 4);
+  v_grupos := case when coalesce(p_ev->>'formato','boda') = 'fiesta' and jsonb_typeof(p_ev->'grupos') = 'array' then p_ev->'grupos' else '[]'::jsonb end;
+  insert into public.events(slug, formato, nombre, fecha, fecha_fin, hora_inicio, hora_fin, max_fotos, modo, horas, lab, veladas, misiones, grupos)
+  values (v_slug, coalesce(p_ev->>'formato','boda'), p_ev->>'novios', (p_ev->>'fecha')::date, nullif(p_ev->>'fechaFin','')::date,
+          (p_ev->>'inicio')::time, (p_ev->>'fin')::time, coalesce((p_ev->>'maxFotos')::int, 5),
+          coalesce(p_ev->>'modo','junto'), coalesce((p_ev->>'horas')::numeric, 3),
+          coalesce(nullif(p_ev->>'lab','')::timestamp, ((p_ev->>'fecha')::date + 1) + time '12:00'), coalesce((p_ev->>'veladas')::boolean, true),
+          coalesce(array(select jsonb_array_elements_text(p_ev->'misiones')), '{}'), v_grupos);
+  return (select public.ev_json(e) from public.events e where e.slug = v_slug);
+end $$;
+
+create or replace function public.admin_update_event(p_key text, p_slug text, p_ev jsonb) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare e public.events;
+begin
+  if not public.is_admin(p_key) then raise exception 'clave_incorrecta'; end if;
+  update public.events set
+    formato     = coalesce(p_ev->>'formato', formato),
+    nombre      = coalesce(nullif(trim(p_ev->>'novios'),''), nombre),
+    fecha       = coalesce((p_ev->>'fecha')::date, fecha),
+    fecha_fin   = coalesce(nullif(p_ev->>'fechaFin','')::date, fecha_fin),
+    hora_inicio = coalesce((p_ev->>'inicio')::time, hora_inicio),
+    hora_fin    = coalesce((p_ev->>'fin')::time, hora_fin),
+    max_fotos   = coalesce((p_ev->>'maxFotos')::int, max_fotos),
+    modo        = coalesce(p_ev->>'modo', modo),
+    horas       = coalesce((p_ev->>'horas')::numeric, horas),
+    lab         = coalesce(nullif(p_ev->>'lab','')::timestamp, lab),
+    veladas     = coalesce((p_ev->>'veladas')::boolean, veladas),
+    misiones    = case when p_ev ? 'misiones' then coalesce(array(select jsonb_array_elements_text(p_ev->'misiones')), '{}') else misiones end,
+    grupos      = case when p_ev ? 'grupos' and coalesce(p_ev->>'formato', formato) = 'fiesta' then p_ev->'grupos'
+                       when coalesce(p_ev->>'formato', formato) = 'boda' then '[]'::jsonb else grupos end
+  where slug = p_slug
+  returning * into e;
+  if not found then raise exception 'evento_inexistente'; end if;
+  -- las fotos ya sacadas toman la nueva hora de revelado
+  update public.photos set ready_at = case when e.modo = 'junto' and e.lab is not null then e.lab at time zone e.tz
+                                           else taken_at + make_interval(secs => e.horas * 3600) end
+   where evento = p_slug;
+  return public.ev_json(e);
+end $$;
+grant execute on function public.admin_update_event(text,text,jsonb) to anon, authenticated;

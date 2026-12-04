@@ -613,3 +613,44 @@ grant execute on function public.admin_send_mails(text,text) to anon, authentica
 select cron.unschedule('cuarto-oscuro-mails') where exists (select 1 from cron.job where jobname = 'cuarto-oscuro-mails');
 select cron.schedule('cuarto-oscuro-mails', '*/10 * * * *', 'select public.send_mails()');
 select count(*) as mails_ok from pg_proc where proname in ('admin_send_mails','send_mails');
+
+insert into public.settings(key, value) values ('min_lab_horas', '4') on conflict (key) do nothing;
+
+create or replace function public.co_min_lab() returns numeric
+language sql stable security definer set search_path = public as $$
+  select coalesce((select value::numeric from public.settings where key = 'min_lab_horas'), 4)
+$$;
+
+create or replace function public.co_check_times() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare v_lab timestamptz; labchg boolean; finchg boolean;
+begin
+  if current_setting('co.reveal', true) = '1' then return new; end if;
+  if public.ev_end(new) <= public.ev_start(new) then raise exception 'fin_antes_inicio'; end if;
+  if new.modo = 'junto' and new.lab is not null then
+    v_lab := new.lab at time zone new.tz;
+    labchg := tg_op = 'INSERT' or new.lab is distinct from old.lab or new.modo is distinct from old.modo;
+    finchg := tg_op = 'INSERT' or public.ev_end(new) is distinct from public.ev_end(old);
+    if labchg and v_lab < now() then raise exception 'revelado_pasado'; end if;
+    if (labchg or finchg) and v_lab < public.ev_end(new) + make_interval(secs => public.co_min_lab() * 3600) then raise exception 'revelado_muy_pronto'; end if;
+  end if;
+  return new;
+end $$;
+
+create or replace function public.admin_config(p_key text) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if not public.is_admin(p_key) then raise exception 'clave_incorrecta'; end if;
+  return jsonb_build_object('minLabH', public.co_min_lab());
+end $$;
+
+create or replace function public.admin_set_min_lab(p_key text, p_horas numeric) returns jsonb
+language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_admin(p_key) then raise exception 'clave_incorrecta'; end if;
+  insert into public.settings(key, value) values ('min_lab_horas', greatest(0, least(48, p_horas))::text)
+    on conflict (key) do update set value = excluded.value;
+  return jsonb_build_object('minLabH', public.co_min_lab());
+end $$;
+grant execute on function public.admin_config(text), public.admin_set_min_lab(text,numeric) to anon, authenticated;
+select count(*) as minlab_ok from pg_proc where proname in ('admin_config','admin_set_min_lab','co_min_lab');

@@ -163,6 +163,9 @@ select,input[type=datetime-local],input[type=date],input[type=time],input[type=n
 .pk-tg{display:grid;grid-template-columns:repeat(6,1fr);gap:4px}
 .pk-f{display:flex;gap:8px;margin-top:12px}
 .pk-f .btn{flex:1}
+.testmode{display:flex;gap:12px;align-items:flex-start;padding:14px;border:1px dashed var(--line);border-radius:14px;margin:14px 0;cursor:pointer}
+.testmode input{width:22px;height:22px;margin-top:2px;accent-color:var(--wine)}
+.testmode.on{border-style:solid;border-color:var(--acc);background:color-mix(in srgb,var(--acc) 8%,transparent)}
 .fwarn{margin:6px 0 0;font-size:13px;color:#b42318;line-height:1.35}
 input.bad{border-color:#d92d20 !important;box-shadow:0 0 0 1px #d92d20}
 .momtools{display:flex;gap:18px;flex-wrap:wrap}
@@ -353,6 +356,7 @@ body.galmode main{display:none}
       <input type="password" id="aKey" autocomplete="current-password" style="width:100%;min-height:52px;border-radius:14px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);font:16px 'DM Sans',sans-serif;padding:0 16px">
       <button class="btn" type="submit">Entrar</button>
     </form>
+    <label class="testmode" id="testWrap" hidden><input type="checkbox" id="testMode"> <span><b>Modo pruebas</b><br><span class="small muted">Sin mínimo de 4 h entre el fin de la fiesta y el revelado del rollo. Apagalo antes de un evento real.</span></span></label>
     <form class="dev on adminform" id="evForm" novalidate>
       <h2 style="font-size:24px" id="fTitle">Nuevo evento</h2>
       <label for="fFmt">Formato</label>
@@ -369,7 +373,7 @@ body.galmode main{display:none}
       <label for="fModo">Revelado</label>
       <select id="fModo"><option value="junto" selected>Todo el rollo junto, a una hora fija</option><option value="foto">Cada foto, unas horas después de sacarla</option></select>
       <div id="wHrs" hidden><label for="fHrs">Horas de revelado</label><input type="number" id="fHrs" min="0" max="48" step="0.5" value="3"></div>
-      <div id="wLab"><p class="flabel">El laboratorio abre <span class="muted small">(por defecto 12:00 del día siguiente · mínimo 4 h después del fin)</span></p>
+      <div id="wLab"><p class="flabel">El laboratorio abre <span class="muted small">(por defecto 12:00 del día siguiente<span id="minLabLbl"> · mínimo 4 h después del fin</span>)</span></p>
         <div class="row2"><div><label for="fLabD" class="small muted">Fecha</label><input type="text" class="fdate" id="fLabD" inputmode="numeric" placeholder="DD/MM/AAAA" maxlength="10" autocomplete="off"></div>
           <div><label for="fLabH" class="small muted">Hora (24 h)</label><input type="text" class="ftime" id="fLabH" inputmode="numeric" placeholder="HH:MM" maxlength="5" value="12:00" autocomplete="off"></div></div>
         <p class="fwarn" id="labWarn" hidden></p></div>
@@ -2955,7 +2959,7 @@ function applyEvent(ev){
   $("rolloDe").textContent = isBoda() ? "de la boda" : "de la fiesta";
   CONFIG.modo = ev.modo || "foto"; CONFIG.labTs = ev.labTs ? Date.parse(ev.labTs) : ev.lab ? new Date(ev.lab).getTime() : 0; CONFIG.veladas = !!ev.veladas;
   paintSides();
-  $("revW").textContent = CONFIG.modo==="junto" ? `todo el rollo se revela junto, el ${fmtDay(new Date(CONFIG.labTs))} a las ${hm(new Date(CONFIG.labTs))}` : `cada foto tarda ${ev.horas} horas en revelarse`;
+  $("revW").textContent = CONFIG.modo==="junto" ? `todo el rollo se revela junto, ${cuando(new Date(CONFIG.labTs))}` : `cada foto tarda ${ev.horas} horas en revelarse`;
   DEV_MS = ev.horas*3600e3; d = new Date(ev.fecha + "T12:00:00");
   $("wDate").textContent = stampOf(d); $("wNames").textContent = ev.novios;
   document.querySelectorAll(".nMax").forEach(el=>el.textContent = ev.maxFotos);
@@ -3087,7 +3091,7 @@ const Demo = {
 const H = () => ({apikey:CONFIG.SUPABASE_KEY, Authorization:"Bearer "+CONFIG.SUPABASE_KEY});
 const ERRS = {evento_inexistente:"Este QR no corresponde a ningún evento", fuera_de_horario:"El rollo está cerrado: el QR funciona sólo durante la fiesta",
   sin_registro:"Volvé a entrar con tu nombre", rollo_terminado:"Ya usaste todas tus fotos", clave_incorrecta:"Clave incorrecta",
-  fin_antes_inicio:"El fin tiene que ser después del inicio", revelado_muy_pronto:"El rollo se revela como mínimo 4 h después del fin de la fiesta", revelado_pasado:"Esa hora de revelado ya pasó. Para revelar ya, usá «Revelar ahora»", sin_revelado:"Este evento no tiene un revelado manual para deshacer", mails_sin_configurar:"Los mails todavía no están configurados (falta dominio y Resend). Compartí el link del álbum a mano"};
+  fin_antes_inicio:"El fin tiene que ser después del inicio", revelado_muy_pronto:"El revelado está muy cerca del fin de la fiesta (mínimo 4 h, o activá Modo pruebas)", revelado_pasado:"Esa hora de revelado ya pasó. Para revelar ya, usá «Revelar ahora»", sin_revelado:"Este evento no tiene un revelado manual para deshacer", mails_sin_configurar:"Los mails todavía no están configurados (falta dominio y Resend). Compartí el link del álbum a mano"};
 async function api(fn, args){
   let res;
   try{ res = await fetch(`${CONFIG.SUPABASE_URL}/rest/v1/rpc/${fn}`, {method:"POST", headers:{...H(),"Content-Type":"application/json"}, body:JSON.stringify(args)}); }
@@ -3154,8 +3158,14 @@ const pOf = ph => { const r = readyAt(ph).getTime(); return r <= ph.ts ? 1 : (no
 const isReady = ph => pOf(ph) >= 1 && (!LIVE || !!ph.srvReady);   // en producción manda el servidor
 const hm = dt => `${String(dt.getHours()).padStart(2,"0")}:${String(dt.getMinutes()).padStart(2,"0")}`;
 const readyAt = ph => new Date(ph.readyTs || (CONFIG.modo==="junto" ? CONFIG.labTs : ph.ts + DEV_MS));
+// "hoy a las 21:05", "mañana a las 12:00", "el sábado a las 12:00", "el sábado 12/12 a las 12:00"
+function cuando(dt){ const t = new Date(now()), d0 = new Date(t.getFullYear(), t.getMonth(), t.getDate()), d1 = new Date(dt.getFullYear(), dt.getMonth(), dt.getDate());
+  const dias = Math.round((d1 - d0) / 864e5), h = `a las ${hm(dt)}`;
+  if(dias === 0) return `hoy ${h}`; if(dias === 1) return `mañana ${h}`; if(dias === -1) return `ayer ${h}`;
+  const wd = dt.toLocaleDateString("es",{weekday:"long"});
+  return dias > 1 && dias < 7 ? `el ${wd} ${h}` : `el ${wd} ${dt.getDate()}/${dt.getMonth()+1} ${h}`; }
 const hmw = dt => { const t = new Date(now()); return dt.toDateString()===t.toDateString() ? hm(dt) : `${dt.toLocaleDateString("es",{weekday:"short"})} ${hm(dt)}`; };
-const revDesc = () => CONFIG.modo==="junto" ? `Todo el rollo se revela junto el ${fmtDay(new Date(CONFIG.labTs))} a las ${hm(new Date(CONFIG.labTs))}` : `Cada foto se revela ${CONFIG.horasRevelado} h después de sacarla`;
+const revDesc = () => CONFIG.modo==="junto" ? `Todo el rollo se revela junto, ${cuando(new Date(CONFIG.labTs))}` : `Cada foto se revela ${CONFIG.horasRevelado} h después de sacarla`;
 // negativo -> imagen latente -> positivo; nunca nítida hasta terminar
 function devFilter(p){
   const q = Math.max(0, Math.min(.97, p));
@@ -3199,7 +3209,7 @@ function render(){
   $("left").hidden = !left;
   document.querySelector(".shoot").hidden = !left;
   if(!left && mine.length){ const first = mine.reduce((a,b)=>a.ts<b.ts?a:b);
-    $("leftTxt").textContent = `Usaste tus ${CONFIG.maxFotos} fotos. Se empiezan a revelar a las ${hmw(readyAt(first))}.`; }
+    $("leftTxt").textContent = `Usaste tus ${CONFIG.maxFotos} fotos. Se empiezan a revelar ${cuando(readyAt(first))}.`; }
   drawRoll([...mine].sort((a,b)=>a.ts-b.ts));
   if(left) $("leftTxt").textContent = left===1 ? "Te queda 1. Elegila bien." : "fotos por sacar";
   $("rollTxt").classList.toggle("last", left===1); if(left===1) $("left").hidden = true;
@@ -3216,7 +3226,7 @@ function render(){
   if(waiting.length){
     const next = waiting[0];
     $("lockState").textContent = `Cuarto oscuro · ${ready.length} listas · ${waiting.length} revelándose`;
-    $("lockCount").textContent = `Próxima ${hmw(readyAt(next))}`;
+    $("lockCount").textContent = `Próxima: ${cuando(readyAt(next))}`;
     $("lockTxt").textContent = `${revDesc()}. La más avanzada está ${stage(pOf(next))}. Tocá una revelada para ampliarla.`;
   } else if(all.length){
     $("lockState").textContent = `Cuarto oscuro · ${ready.length} ${ready.length===1?"foto lista":"fotos listas"}`;
@@ -3232,7 +3242,7 @@ function render(){
       const rot = `--r:${((i*37)%9)-4}deg`;
       if(isReady(ph)) return `<div class="peg"><button data-id="${esc(ph.id)}" aria-label="Ampliar foto de ${esc(ph.guest_name)}"><figure class="ok" style="${rot}"><div class="ph" style="--red:0">${specials(ph).slice(0,1).map(([c,l,sh])=>`<span class="badge">${esc(sh||l)}</span>`).join("")}<img src="${esc(ph.url)}" alt="" loading="lazy"></div><figcaption>${esc(ph.guest_name)} · ${hm(new Date(ph.ts))}</figcaption></figure></button></div>`;
       const df = devFilter(pOf(ph));
-      return `<div class="peg"><figure style="${rot}" aria-label="Revelándose, lista a las ${hmw(readyAt(ph))}"><div class="ph" style="--red:${df.red}">${ph.url ? `<img src="${esc(ph.url)}" alt="" style="filter:${df.f}">` : ""}</div><figcaption><b class="cd" data-r="${readyAt(ph).getTime()}">${cd(readyAt(ph).getTime())}</b>sale ${hmw(readyAt(ph))}</figcaption></figure></div>`;
+      return `<div class="peg"><figure style="${rot}" aria-label="Revelándose, lista ${cuando(readyAt(ph))}"><div class="ph" style="--red:${df.red}">${ph.url ? `<img src="${esc(ph.url)}" alt="" style="filter:${df.f}">` : ""}</div><figcaption><b class="cd" data-r="${readyAt(ph).getTime()}">${cd(readyAt(ph).getTime())}</b>sale ${hmw(readyAt(ph))}</figcaption></figure></div>`;
     }).join("");
   }
   $("demoCtl").hidden = LIVE;
@@ -3261,7 +3271,7 @@ const esc = s => String(s).replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"
 const cell = p => {
   if(isReady(p)) return `<button data-id="${esc(p.id)}" aria-label="Foto de ${esc(p.guest_name)}"><img src="${esc(p.url)}" alt="" loading="lazy"></button>`;
   const df = devFilter(pOf(p));
-  return `<div class="wait" style="--red:${df.red}" aria-label="Revelándose, lista a las ${hmw(readyAt(p))}">${p.url ? `<img src="${esc(p.url)}" alt="" style="filter:${df.f}">` : ""}<span><b class="cd" data-r="${readyAt(p).getTime()}">${cd(readyAt(p).getTime())}</b></span></div>`;
+  return `<div class="wait" style="--red:${df.red}" aria-label="Revelándose, lista ${cuando(readyAt(p))}">${p.url ? `<img src="${esc(p.url)}" alt="" style="filter:${df.f}">` : ""}<span><b class="cd" data-r="${readyAt(p).getTime()}">${cd(readyAt(p).getTime())}</b></span></div>`;
 };
 
 const VIEWS = {home:"vHome", gate:"vGate", admin:"vAdmin", couple:"vCouple", welcome:"vWelcome", cam:"vCam", album:"vAlbum"};
@@ -3383,10 +3393,10 @@ async function handle(file){
     if(LIVE) await Live.add(row, blob); else await Demo.add({...row, blob});
     const n = photos.filter(p=>p.guest_id===guest.id).length + 1;
     $("devTxt").textContent = `¡Clic! Foto ${n} de ${CONFIG.maxFotos} · ${stampFull(when)}`;
-    $("devSub").textContent = `Está en el cuarto oscuro. Se revela ${hmw(readyAt({ts:when.getTime()}))} y te llega a ${guest.email}.`;
+    $("devSub").textContent = `Está en el cuarto oscuro. Se revela ${cuando(readyAt({ts:when.getTime()}))} y te llega a ${guest.email}.`;
     justShot = true; await Promise.race([refresh(), new Promise(ok=>setTimeout(ok, 8000))]); justShot = false;
     window.scrollTo({top:0, behavior:"smooth"});   // que se vea el negativo imprimiéndose en el rollo
-    toast(`¡Clic! Foto ${n} de ${CONFIG.maxFotos} al cuarto oscuro · sale ${hmw(readyAt({ts:when.getTime()}))}`);
+    toast(`¡Clic! Foto ${n} de ${CONFIG.maxFotos} al cuarto oscuro · sale ${cuando(readyAt({ts:when.getTime()}))}`);
   }catch(err){ toast(err.message || "No se pudo revelar la foto"); }
   finally{ clearTimeout(unstick); busy = false; $("proc").classList.remove("on"); }
 }
@@ -3546,10 +3556,11 @@ async function drawAdmin(){
   $("adminNote").hidden = LIVE; $("logout").hidden = !LIVE || !adminKey();
   let list, rows = [];
   if(LIVE){
-    if(!adminKey()){ $("loginForm").hidden = false; $("evForm").hidden = true; $("evList").innerHTML = ""; return; }
+    if(!adminKey()){ $("loginForm").hidden = false; $("evForm").hidden = true; $("testWrap").hidden = true; $("evList").innerHTML = ""; return; }
     try{ list = await api("admin_list", {p_key: adminKey()}); }
     catch(e){ if(e.code==="clave_incorrecta"){ try{ sessionStorage.removeItem("co_admin"); }catch(x){} return drawAdmin(); } toast(e.message); return; }
     $("loginForm").hidden = true; $("evForm").hidden = false;
+    try{ const cfg = await api("admin_config", {p_key: adminKey()}); setMinLab(+cfg.minLabH); }catch(e){}
     list.sort((a,b)=>String(b.fecha).localeCompare(String(a.fecha)));
   } else { list = Events.all().sort((a,b)=>a.fecha.localeCompare(b.fecha)); rows = await Demo.all(); }
   adminEvents = list;
@@ -3648,7 +3659,14 @@ document.querySelectorAll(".fdate,.ftime").forEach(i=>{
 });
 let finTouched = false, labTouched = false;
 // reglas: el fin va después del inicio; el rollo se revela como mínimo 4 h después del fin
-const MIN_LAB_H = 4;
+let MIN_LAB_H = 4;   // viene de la base (admin_config); 0 = modo pruebas
+function setMinLab(h){ MIN_LAB_H = isFinite(h) ? h : 4; const test = MIN_LAB_H === 0;
+  $("testWrap").hidden = !LIVE; $("testMode").checked = test; $("testWrap").classList.toggle("on", test);
+  $("minLabLbl").textContent = test ? " · modo pruebas: sin mínimo" : ` · mínimo ${MIN_LAB_H} h después del fin`; checkTimes(); }
+$("testMode").addEventListener("change", async e=>{ const h = e.target.checked ? 0 : 4;
+  try{ const r = await api("admin_set_min_lab", {p_key: adminKey(), p_horas: h}); setMinLab(+r.minLabH);
+    toast(h ? "Modo pruebas apagado: el rollo se revela mínimo 4 h después del fin" : "Modo pruebas: sin mínimo de 4 h"); }
+  catch(err){ e.target.checked = !e.target.checked; toast(err.message); } });
 const dtOf = (iso, hm) => iso && hhmmOk(hm) ? new Date(`${iso}T${hm}:00`) : null;
 const isoHm = d => [isoOf(d), `${pad2(d.getHours())}:${pad2(d.getMinutes())}`];
 const fmtDmyHm = d => { const [i,h] = isoHm(d); return `${isoToDmy(i)} ${h}`; };
@@ -3670,7 +3688,7 @@ function checkTimes(){
   $("finWarn").hidden = !finBad; if(finBad) $("finWarn").textContent = `Termina antes de empezar. Tiene que ser después del ${fmtDmyHm(ini)}.`;
   $("labWarn").hidden = !(labPast || labSoon);
   if(labPast) $("labWarn").textContent = "Esa hora ya pasó. Para revelar ya, usá «Revelar ahora» en la tarjeta del evento.";
-  else if(labSoon) $("labWarn").textContent = `Muy pronto: el rollo se revela como mínimo 4 h después del fin, desde el ${fmtDmyHm(minLab)}.`;
+  else if(labSoon) $("labWarn").textContent = `Muy pronto: el rollo se revela como mínimo ${MIN_LAB_H} h después del fin, desde el ${fmtDmyHm(minLab)}.`;
   return {finBad, labBad: labPast || labSoon, labPast, minLab};
 }
 // si no lo tocaste a mano, el revelado sigue al fin: 12:00 del día siguiente al inicio, o fin + 4 h si eso es más tarde
@@ -3965,7 +3983,7 @@ async function drawCouple(ev){
   $("cpGrid").innerHTML = galList.length ? galList.map((p,i)=>{
     const sp = specials(p)[0];
     return `<button class="gi" data-id="${esc(p.id)}" aria-label="Ampliar foto de ${esc(p.guest_name)}, ${hm(new Date(p.ts))}"><img src="${esc(p.url)}" alt="" loading="lazy" style="animation-delay:${first ? Math.min(i*90, 2600) : 0}ms">${sp ? `<span class="gtag">${esc(sp[2]||sp[1])}</span>` : ""}<span class="gcap">Foto de <b>${esc(p.guest_name)}</b> · ${hm(new Date(p.ts))}${p.portada ? `<i>La portada del álbum</i>` : p.misionFoto && p.mision ? `<i>${esc(p.mision)}</i>` : ""}</span></button>`; }).join("")
-    : `<p class="gempty" style="column-span:all">${photos.length ? `Las fotos siguen en el cuarto oscuro. La primera sale ${hmw(readyAt(waiting[0]))}.` : "Todavía no hay fotos en este rollo."}</p>`;
+    : `<p class="gempty" style="column-span:all">${photos.length ? `Las fotos siguen en el cuarto oscuro. La primera sale ${cuando(readyAt(waiting[0]))}.` : "Todavía no hay fotos en este rollo."}</p>`;
   if(first) store(key, "1");
   $("cpZip").hidden = !ready.length || !canDownload();
   $("cpRank").innerHTML = duelHTML(photos, null);

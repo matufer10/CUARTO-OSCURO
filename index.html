@@ -140,6 +140,29 @@ select,input[type=datetime-local],input[type=date],input[type=time],input[type=n
 .revbox[hidden]{display:none}
 .revbox p{margin:0}
 .acts .rev{color:#b42318;border-color:#f3c5c0}
+.pickw{position:relative;display:block}
+.pickw input{padding-right:52px}
+.pickb{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:44px;height:44px;border:0;background:none;color:var(--wine);border-radius:10px;display:grid;place-items:center;cursor:pointer}
+.pickb:hover,.pickb:focus-visible{background:color-mix(in srgb,var(--line) 55%,transparent)}
+.pickb svg{width:22px;height:22px}
+#picker{position:fixed;inset:auto 0 0 0;z-index:60;background:var(--card);color:var(--ink);border-top:1px solid var(--line);border-radius:20px 20px 0 0;box-shadow:0 -12px 40px rgba(0,0,0,.25);padding:16px 16px calc(16px + env(safe-area-inset-bottom));max-width:420px;margin:0 auto}
+#picker[hidden]{display:none}
+#pickBg{position:fixed;inset:0;z-index:59;background:rgba(20,4,10,.35)}
+#pickBg[hidden]{display:none}
+.pk-h{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+.pk-h b{font:400 21px "DM Serif Display",serif;text-transform:capitalize}
+.pk-nav{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:none;color:var(--ink);font-size:20px;cursor:pointer}
+.pk-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}
+.pk-grid .wd{font-size:12px;color:var(--soft);padding:4px 0}
+.pk-d,.pk-t{min-height:42px;border-radius:10px;border:0;background:none;color:var(--ink);font:500 15px "DM Sans",sans-serif;cursor:pointer}
+.pk-d:hover,.pk-t:hover{background:color-mix(in srgb,var(--line) 60%,transparent)}
+.pk-d.hoy{box-shadow:inset 0 0 0 1.5px var(--acc)}
+.pk-d.sel,.pk-t.sel{background:var(--wine);color:var(--card)}
+.pk-d.fuera{visibility:hidden}
+.pk-lbl{font-size:13px;color:var(--soft);margin:6px 0 4px}
+.pk-tg{display:grid;grid-template-columns:repeat(6,1fr);gap:4px}
+.pk-f{display:flex;gap:8px;margin-top:12px}
+.pk-f .btn{flex:1}
 .fwarn{margin:6px 0 0;font-size:13px;color:#b42318;line-height:1.35}
 input.bad{border-color:#d92d20 !important;box-shadow:0 0 0 1px #d92d20}
 .momtools{display:flex;gap:18px;flex-wrap:wrap}
@@ -3573,6 +3596,56 @@ document.querySelectorAll(".fdate").forEach(el=>el.addEventListener("input", ()=
 document.querySelectorAll(".ftime").forEach(el=>{ el.addEventListener("input", ()=>{ const d = el.value.replace(/\D/g,"").slice(0,4);
   el.value = d.length > 2 ? `${d.slice(0,2)}:${d.slice(2)}` : d; });
   el.addEventListener("blur", ()=>{ const d = el.value.replace(/\D/g,""); if(d.length===1 || d.length===2) el.value = `${pad2(Math.min(23,+d))}:00`; else if(d.length===3) el.value = `0${d[0]}:${d.slice(1)}`; }); });
+
+/* Selector de fecha y hora: calendario y reloj 24 h propios (mismo formato en todos los teléfonos); también se puede escribir */
+const ICO_CAL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>';
+const ICO_CLK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>';
+document.body.insertAdjacentHTML("beforeend", '<div id="pickBg" hidden></div><div id="picker" role="dialog" aria-modal="true" hidden></div>');
+let pkInput = null, pkMonth = null, pkH = null, pkM = null;
+function pkClose(){ $("picker").hidden = $("pickBg").hidden = true; const i = pkInput; pkInput = null; if(i) i.focus({preventScroll:true}); }
+function pkSet(v){ const i = pkInput; i.value = v; i.dispatchEvent(new Event("input", {bubbles:true})); i.dispatchEvent(new Event("blur")); }
+function pkDraw(){
+  const P = $("picker"), i = pkInput;
+  if(i.classList.contains("fdate")){
+    const sel = dmyToIso(i.value), hoy = isoOf(new Date()), y = pkMonth.getFullYear(), m = pkMonth.getMonth();
+    const first = (new Date(y, m, 1).getDay() + 6) % 7, dias = new Date(y, m+1, 0).getDate();
+    let cells = ""; for(let k=0;k<first;k++) cells += '<span class="pk-d fuera"></span>';
+    for(let d=1; d<=dias; d++){ const iso = `${y}-${pad2(m+1)}-${pad2(d)}`;
+      cells += `<button type="button" class="pk-d${iso===sel?" sel":""}${iso===hoy?" hoy":""}" data-pd="${iso}" aria-label="${d} de ${MESES[m]} de ${y}">${d}</button>`; }
+    P.innerHTML = `<div class="pk-h"><button type="button" class="pk-nav" data-pm="-1" aria-label="Mes anterior">‹</button><b>${MESES[m]} ${y}</b><button type="button" class="pk-nav" data-pm="1" aria-label="Mes siguiente">›</button></div>
+      <div class="pk-grid">${["L","M","M","J","V","S","D"].map(w=>`<span class="wd">${w}</span>`).join("")}${cells}</div>
+      <div class="pk-f"><button type="button" class="btn ghost" data-ptoday>Hoy</button><button type="button" class="btn ghost" data-pclose>Cerrar</button></div>`;
+  } else {
+    P.innerHTML = `<div class="pk-h"><b>${pkH!=null?pad2(pkH):"--"}:${pkM!=null?pad2(pkM):"--"}</b><span class="small muted">24 h</span></div>
+      <p class="pk-lbl">Hora</p><div class="pk-tg">${Array.from({length:24},(_,h)=>`<button type="button" class="pk-t${h===pkH?" sel":""}" data-ph="${h}">${pad2(h)}</button>`).join("")}</div>
+      <p class="pk-lbl">Minutos</p><div class="pk-tg">${Array.from({length:12},(_,k)=>k*5).map(mi=>`<button type="button" class="pk-t${mi===pkM?" sel":""}" data-pmin="${mi}">${pad2(mi)}</button>`).join("")}</div>
+      <div class="pk-f"><button type="button" class="btn" data-pclose>Listo</button></div>`;
+  }
+}
+function pkOpen(i){
+  pkInput = i;
+  if(i.classList.contains("fdate")){ const v = dmyToIso(i.value); const base = v ? new Date(v+"T12:00:00") : new Date(); pkMonth = new Date(base.getFullYear(), base.getMonth(), 1); }
+  else { const m = /^(\d{2}):(\d{2})$/.exec(i.value||""); pkH = m ? +m[1] : null; pkM = m ? +m[2] : null; }
+  pkDraw(); $("picker").hidden = $("pickBg").hidden = false;
+  ($("picker").querySelector(".sel") || $("picker").querySelector("button")).focus({preventScroll:true});
+}
+$("pickBg").addEventListener("click", pkClose);
+document.addEventListener("keydown", e=>{ if(e.key==="Escape" && pkInput) pkClose(); });
+$("picker").addEventListener("click", e=>{
+  const b = e.target.closest("button"); if(!b) return;
+  if(b.dataset.pm){ pkMonth = new Date(pkMonth.getFullYear(), pkMonth.getMonth() + +b.dataset.pm, 1); pkDraw(); return; }
+  if(b.dataset.pd){ pkSet(isoToDmy(b.dataset.pd)); pkClose(); return; }
+  if(b.hasAttribute("data-ptoday")){ pkSet(isoToDmy(isoOf(new Date()))); pkClose(); return; }
+  if(b.dataset.ph){ pkH = +b.dataset.ph; if(pkM==null) pkM = 0; pkSet(`${pad2(pkH)}:${pad2(pkM)}`); pkDraw(); return; }
+  if(b.dataset.pmin){ pkM = +b.dataset.pmin; if(pkH==null) pkH = 0; pkSet(`${pad2(pkH)}:${pad2(pkM)}`); pkDraw(); return; }
+  if(b.hasAttribute("data-pclose")) pkClose();
+});
+document.querySelectorAll(".fdate,.ftime").forEach(i=>{
+  const w = document.createElement("span"); w.className = "pickw"; i.parentNode.insertBefore(w, i); w.appendChild(i);
+  const b = document.createElement("button"); b.type = "button"; b.className = "pickb";
+  const cal = i.classList.contains("fdate"); b.innerHTML = cal ? ICO_CAL : ICO_CLK; b.setAttribute("aria-label", cal ? "Elegir fecha en el calendario" : "Elegir hora");
+  b.addEventListener("click", ()=>pkOpen(i)); w.appendChild(b);
+});
 let finTouched = false, labTouched = false;
 // reglas: el fin va después del inicio; el rollo se revela como mínimo 4 h después del fin
 const MIN_LAB_H = 4;

@@ -3283,7 +3283,7 @@ function render(){
       const rot = `--r:${((i*37)%9)-4}deg`;
       if(isReady(ph)) return `<div class="peg"><button data-id="${esc(ph.id)}" aria-label="Ampliar foto de ${esc(ph.guest_name)}"><figure class="ok" style="${rot}"><div class="ph" style="--red:0">${specials(ph).slice(0,1).map(([c,l,sh])=>`<span class="badge">${esc(sh||l)}</span>`).join("")}<img src="${esc(ph.url)}" alt="" loading="lazy"></div><figcaption>${esc(ph.guest_name)} · ${hm(new Date(ph.ts))}</figcaption></figure></button></div>`;
       const df = devFilter(pOf(ph));
-      return `<div class="peg"><figure style="${rot}" aria-label="Revelándose, lista ${cuando(readyAt(ph))}"><div class="ph" style="--red:${df.red}">${ph.url ? `<img src="${esc(ph.url)}" alt="" style="filter:${df.f}">` : ""}</div><figcaption><b class="cd" data-r="${readyAt(ph).getTime()}">${cd(readyAt(ph).getTime())}</b>sale ${hmw(readyAt(ph))}</figcaption></figure></div>`;
+      return `<div class="peg"><figure style="${rot}" aria-label="Revelándose, lista ${cuando(readyAt(ph))}"><div class="ph" style="--red:${df.red}">${ph.url ? `<img src="${esc(ph.url)}" alt="" style="filter:${df.f}">` : ""}</div><figcaption><b class="cd" data-r="${readyAt(ph).getTime()}">${cd(readyAt(ph).getTime())}</b></figcaption></figure></div>`;
     }).join("");
   }
   $("demoCtl").hidden = LIVE;

@@ -261,7 +261,6 @@ begin
   select * into e from public.events where slug = p_slug for update;
   if not found then raise exception 'evento_inexistente'; end if;
   if now() not between public.ev_start(e) and public.ev_end(e) then raise exception 'fuera_de_horario'; end if;
-  -- el mail identifica al invitado en el evento: mismo mail desde otro navegador = mismo rollo
   select * into g from public.guests where evento = p_slug and email = lower(trim(p_email)) order by created_at limit 1;
   if not found then
     select * into g from public.guests where evento = p_slug and guest_id = p_guest;
@@ -282,3 +281,60 @@ language sql stable security definer set search_path = public as $$
   select exists (select 1 from public.photos p where p.path = p_name and p.ready_at <= now())
       or (p_name like '%\_mini.jpg' and exists (select 1 from public.photos p where p.path = replace(p_name, '_mini.jpg', '.jpg')))
 $$;
+
+alter table public.events add column if not exists grupos jsonb not null default '[]'::jsonb;
+alter table public.guests drop constraint if exists guests_lado_check;
+
+create or replace function public.ev_json(e public.events) returns jsonb
+language sql stable as $$
+  select jsonb_build_object(
+    'slug', e.slug, 'formato', e.formato, 'novios', e.nombre, 'fecha', e.fecha,
+    'inicio', to_char(e.hora_inicio,'HH24:MI'), 'fin', to_char(e.hora_fin,'HH24:MI'),
+    'start', public.ev_start(e), 'end', public.ev_end(e),
+    'maxFotos', e.max_fotos, 'modo', e.modo, 'horas', e.horas,
+    'lab', case when e.lab is null then null else to_char(e.lab,'YYYY-MM-DD"T"HH24:MI') end,
+    'labTs', case when e.lab is null then null else e.lab at time zone e.tz end,
+    'veladas', e.veladas, 'misiones', to_jsonb(e.misiones), 'grupos', e.grupos)
+$$;
+
+create or replace function public.admin_create_event(p_key text, p_ev jsonb) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare v_slug text; base text; v_grupos jsonb;
+begin
+  if not public.is_admin(p_key) then raise exception 'clave_incorrecta'; end if;
+  base := trim(both '-' from regexp_replace(lower(translate(p_ev->>'novios','áéíóúüñÁÉÍÓÚÜÑ&','aeiouunaeiouun ')), '[^a-z0-9]+', '-', 'g'));
+  v_slug := left(base, 30) || '-' || to_char((p_ev->>'fecha')::date, 'YYMMDD') || '-' || substr(md5(random()::text), 1, 4);
+  v_grupos := case when coalesce(p_ev->>'formato','boda') = 'fiesta' and jsonb_typeof(p_ev->'grupos') = 'array' then p_ev->'grupos' else '[]'::jsonb end;
+  insert into public.events(slug, formato, nombre, fecha, hora_inicio, hora_fin, max_fotos, modo, horas, lab, veladas, misiones, grupos)
+  values (v_slug, coalesce(p_ev->>'formato','boda'), p_ev->>'novios', (p_ev->>'fecha')::date,
+          (p_ev->>'inicio')::time, (p_ev->>'fin')::time, coalesce((p_ev->>'maxFotos')::int, 5),
+          coalesce(p_ev->>'modo','junto'), coalesce((p_ev->>'horas')::numeric, 3),
+          coalesce(nullif(p_ev->>'lab','')::timestamp, ((p_ev->>'fecha')::date + 1) + time '12:00'), coalesce((p_ev->>'veladas')::boolean, true),
+          coalesce(array(select jsonb_array_elements_text(p_ev->'misiones')), '{}'), v_grupos);
+  return (select public.ev_json(e) from public.events e where e.slug = v_slug);
+end $$;
+
+create or replace function public.register_guest(p_slug text, p_guest text, p_name text, p_email text, p_lado text, p_mision text)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare e public.events; g public.guests; n int; es_portada boolean; v_lado text;
+begin
+  select * into e from public.events where slug = p_slug for update;
+  if not found then raise exception 'evento_inexistente'; end if;
+  if now() not between public.ev_start(e) and public.ev_end(e) then raise exception 'fuera_de_horario'; end if;
+  select * into g from public.guests where evento = p_slug and email = lower(trim(p_email)) order by created_at limit 1;
+  if not found then
+    select * into g from public.guests where evento = p_slug and guest_id = p_guest;
+  end if;
+  if not found then
+    v_lado := case when e.formato = 'boda' and p_lado in ('a','b') then p_lado
+                   when e.formato = 'fiesta' and exists (select 1 from jsonb_array_elements(e.grupos) x where x->>'id' = p_lado) then p_lado end;
+    select count(*) into n from public.guests where evento = p_slug;
+    es_portada := (n + 1 >= e.portada_n) and not exists (select 1 from public.guests where evento = p_slug and portada);
+    insert into public.guests(guest_id, evento, name, email, lado, mision, portada)
+    values (p_guest, p_slug, left(trim(p_name),40), lower(trim(p_email)), v_lado,
+            case when es_portada then 'La portada del álbum' else left(p_mision,120) end, es_portada)
+    returning * into g;
+  end if;
+  return jsonb_build_object('guest_id', g.guest_id, 'name', g.name, 'email', g.email, 'lado', g.lado, 'mision', g.mision, 'portada', g.portada);
+end $$;
+

@@ -186,7 +186,7 @@ select,input[type=datetime-local],input[type=date],input[type=time],input[type=n
 .tu-dots i{width:8px;height:8px;border-radius:50%;background:#f8e6e244;transition:all .3s}
 .tu-dots i.on{background:#ff8a2a;width:22px;border-radius:5px}
 .tu-next{width:100%;max-width:420px;min-height:54px;border-radius:16px;border:0;background:#f8e6e2;color:#2a0c16;font:700 17px "DM Sans",sans-serif;cursor:pointer}
-.tu-chip{display:inline-block;font:13px "Share Tech Mono",monospace;color:#ff8a2a;border:1px solid #ff8a2a66;border-radius:999px;padding:4px 10px}
+.tu-chip{display:inline-block;margin-top:10px;font:13px "Share Tech Mono",monospace;color:#ff8a2a;border:1px solid #ff8a2a66;border-radius:999px;padding:4px 10px}
 .tu-films{display:flex;gap:10px;justify-content:center}
 .tu-films span{display:grid;gap:6px;font-size:12px;color:#f2d3d7}
 .tu-films svg{width:70px;height:56px;border-radius:6px}
@@ -3561,7 +3561,7 @@ const TU_ART = {
   cam: `<svg viewBox="0 0 260 190" aria-hidden="true"><g class="tu-float"><rect x="45" y="55" width="170" height="105" rx="14" fill="#f8e6e2"/><rect x="45" y="55" width="170" height="24" rx="12" fill="#e6c7c2"/><rect x="62" y="40" width="44" height="22" rx="5" fill="#f8e6e2"/><circle cx="150" cy="112" r="34" fill="#2a0c16"/><circle cx="150" cy="112" r="22" fill="#4a1626"/><circle cx="142" cy="104" r="6" fill="#f8e6e255"/><rect x="72" y="92" width="32" height="20" rx="4" fill="#2a0c16"/><rect x="180" y="44" width="22" height="14" rx="3" fill="#ffd9a0"/></g><circle class="tu-flash" cx="191" cy="51" r="38" fill="#fff6dc"/></svg>`,
   films: (f)=>`<div class="tu-films">${f.map(x=>`<span><svg viewBox="0 0 70 56" style="filter:${x.pv}"><rect width="70" height="56" fill="#6f9fd0"/><circle cx="46" cy="22" r="10" fill="#f6c58a"/><rect y="36" width="70" height="20" fill="#4f8a4a"/></svg>${x.name}</span>`).join("")}</div>`,
   neg: `<svg viewBox="0 0 260 190" aria-hidden="true"><rect x="0" y="60" width="260" height="78" fill="#120408"/>${[0,1,2,3].map(i=>`<rect x="${14+i*62}" y="68" width="52" height="62" rx="3" fill="#3a1e24"/><rect x="${14+i*62}" y="64" width="8" height="4" fill="#f8e6e233"/>`).join("")}<g class="tu-rev"><rect x="138" y="68" width="52" height="62" rx="3" fill="#c89a6a"/><circle cx="164" cy="92" r="9" fill="#f6dcb8"/><rect x="150" y="104" width="28" height="22" rx="8" fill="#7a3040"/></g><text x="130" y="168" text-anchor="middle" font-family="Share Tech Mono,monospace" font-size="13" fill="#ff8a2a">EN EL CUARTO OSCURO</text></svg>`,
-  star: `<svg viewBox="0 0 260 190" aria-hidden="true">${[0,1,2,3,4].map(i=>`<rect x="${20+i*46}" y="${i===2?40:60}" width="38" height="${i===2?96:72}" rx="4" fill="${i===2?"#f8e6e2":"#f8e6e233"}"/>`).join("")}<path class="tu-float" d="M130 64l7 14 15 2-11 10 3 15-14-7-14 7 3-15-11-10 15-2z" fill="#ff8a2a"/><text x="130" y="168" text-anchor="middle" font-family="Share Tech Mono,monospace" font-size="13" fill="#ff8a2a">1 DE TUS FOTOS</text></svg>`,
+  star: `<svg viewBox="0 0 260 190" aria-hidden="true">${[0,1,2,3,4].map(i=>`<rect x="${20+i*46}" y="${i===2?40:60}" width="38" height="${i===2?96:72}" rx="4" fill="${i===2?"#f8e6e2":"#f8e6e233"}"/>`).join("")}<path class="tu-float" d="M130 64l7 14 15 2-11 10 3 15-14-7-14 7 3-15-11-10 15-2z" fill="#ff8a2a"/><text x="130" y="168" text-anchor="middle" font-family="Share Tech Mono,monospace" font-size="13" fill="#ff8a2a">1 ESPECIAL · LAS DEMÁS, LIBRES</text></svg>`,
   heart: `<svg viewBox="0 0 260 190" aria-hidden="true"><line x1="10" y1="22" x2="250" y2="22" stroke="#f2c6cd88" stroke-width="2"/>${[[40,-4],[130,3],[210,-2]].map(([x,r],i)=>`<g class="tu-sway" style="animation-delay:${i*.6}s"><rect x="${x-6}" y="16" width="12" height="14" rx="2" fill="#c8a27a"/><g transform="rotate(${r} ${x} 30)"><rect x="${x-34}" y="28" width="68" height="84" fill="#fbf3ea"/><rect x="${x-28}" y="34" width="56" height="56" fill="${["#b86b4b","#8a4a5a","#c99a5a"][i]}"/>${i===1?`<path d="M${x} 74c-10-8-16-12-16-19a8 8 0 0116-3 8 8 0 0116 3c0 7-6 11-16 19z" fill="#ffd6dc"/>`:`<circle cx="${x-6}" cy="58" r="7" fill="#f6dcb8"/><circle cx="${x+8}" cy="60" r="7" fill="#f6dcb8"/>`}</g></g>`).join("")}</svg>`,
   clock: `<svg viewBox="0 0 260 190" aria-hidden="true"><circle cx="130" cy="88" r="62" fill="none" stroke="#f8e6e2" stroke-width="5"/><circle cx="130" cy="88" r="4" fill="#ff8a2a"/><line x1="130" y1="88" x2="130" y2="48" stroke="#f8e6e2" stroke-width="5" stroke-linecap="round"/><line class="tu-float" x1="130" y1="88" x2="160" y2="96" stroke="#ff8a2a" stroke-width="4" stroke-linecap="round"/><rect x="88" y="160" width="84" height="24" rx="5" fill="#f8e6e2"/><path d="M92 164l38 12 38-12" fill="none" stroke="#2a0c16" stroke-width="2"/></svg>`
 };
@@ -3573,7 +3573,7 @@ function tutoSlides(){
     {art: TU_ART.cam, h: "Esta noche sos el fotógrafo", p: `Tenés una cámara descartable con <b>${n} fotos</b>, como las de antes. No hay segunda toma: pensá bien cada una.`},
     {art: TU_ART.films(FILMS), h: "Elegí la película de cada foto", p: "Antes de cada foto elegís cómo sale: <b>Color 90s</b>, <b>Blanco y negro</b> o <b>Instantánea</b>. Cada foto puede tener la suya."},
     {art: TU_ART.neg, h: "No vas a ver lo que sacás", p: "La foto va directo al cuarto oscuro. En tu rollo solo ves el negativo. Nadie la ve hasta que se revele, ni siquiera vos."},
-    {art: TU_ART.star, h: "Tu momento especial", p: `Te toca una consigna secreta. Es para <b>una sola</b> de tus ${n} fotos: cuando la saques, marcala como tu momento especial.<br><span class="tu-chip">Uno solo tiene la portada del álbum</span>`},
+    {art: TU_ART.star, h: "1 foto especial, no 5", p: `Te toca una consigna secreta, por ejemplo «el brindis». Es para <b>1 sola foto</b>: cuando la saques, la marcás como tu momento especial. <b>Las otras ${n-1} son libres</b>, no tienen que ser del mismo momento.<br><span class="tu-chip">A uno solo le toca la portada del álbum</span>`},
     {art: TU_ART.heart, h: "Las demás, inspirate", p: `Sacá lo que te emocione: un abrazo, una carcajada, una mirada${boda ? ", los novios cuando nadie mira" : ""}. Lo más natural posible, sin poses. Como antes: fotos para sentir, no para mostrar.`},
     {art: TU_ART.clock, h: "Después, se revela todo", p: `${cuandoRev} Te llega a tu mail el <b>álbum completo, con las fotos de todos los invitados</b>, para descargarlas y compartirlas en tus redes.`, last: true}
   ];
@@ -3951,11 +3951,11 @@ function paintMission(){
   $("misKick").textContent = port ? "Misión única · sólo vos la tenés" : "Tu momento especial";
   if(port){ $("misTxt").textContent = "La portada del álbum";
     $("misNote").textContent = done ? `Portada lista: tu foto de las ${hm(new Date(done.ts))} va a abrir el álbum. Todos la van a ver primero.`
-      : `De todos los invitados, te tocó a vos. Tu foto va a ser la portada del álbum: la primera que van a ver todos. Elegí bien el momento y marcala al elegir la película.`;
+      : `De todos los invitados, te tocó a vos. Tu foto va a ser la portada del álbum: la primera que van a ver todos. Es 1 sola de tus ${CONFIG.maxFotos} fotos; las otras, libres. Marcala al elegir la película.`;
     return; }
   $("misNote").textContent = done
     ? `Momento especial cumplido: tu foto de las ${hm(new Date(done.ts))} sale con el momento impreso y tu nombre.`
-    : `Nadie más la conoce. Cuando la saques, marcala al elegir la película: ${isBoda() ? "los novios" : "los organizadores"} la ven en el álbum.`;
+    : `Es para 1 sola de tus ${CONFIG.maxFotos} fotos. Las otras ${CONFIG.maxFotos-1}, libres: lo que te emocione. Cuando saques esta, marcala al elegir la película.`;
 }
 /* ===== Fotos especiales: llevan su etiqueta, pero siguen en orden de hora ===== */
 function specials(p){

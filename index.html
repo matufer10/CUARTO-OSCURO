@@ -81,6 +81,8 @@ nav{position:fixed;z-index:5;left:0;right:0;bottom:0;display:flex;background:var
 .line .ph{aspect-ratio:1;overflow:hidden;background:#1a0204;position:relative}
 .line img{width:100%;height:100%;object-fit:cover;display:block;transition:filter 1.2s}
 .line .ph::after{content:"";position:absolute;inset:0;background:#c3100e;mix-blend-mode:multiply;opacity:var(--red)}
+.line .wm{position:absolute;z-index:2;right:5px;bottom:4px;max-width:calc(100% - 10px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:italic 400 11px/1.2 "DM Serif Display",serif;color:#fffaf2;opacity:.88;letter-spacing:.02em;text-shadow:0 1px 2px #0009,0 0 6px #0006;pointer-events:none}
+.line .wm::before{content:"✦ ";font-style:normal;font-size:8px;color:#ffb27a;vertical-align:1px}
 .line .empty{grid-column:1/-1;color:#f5c9c0aa;border-color:#ffffff22}
 #demoCtl{display:grid;gap:4px;border-top:1px dashed var(--line);padding-top:12px}
 #demoCtl input{width:100%;accent-color:var(--acc);min-height:44px}
@@ -3281,7 +3283,7 @@ function render(){
   {
     $("line").innerHTML = all.map((ph,i)=>{
       const rot = `--r:${((i*37)%9)-4}deg`;
-      if(isReady(ph)) return `<div class="peg"><button data-id="${esc(ph.id)}" aria-label="Ampliar foto de ${esc(ph.guest_name)}"><figure class="ok" style="${rot}"><div class="ph" style="--red:0">${specials(ph).slice(0,1).map(([c,l,sh])=>`<span class="badge">${esc(sh||l)}</span>`).join("")}<img src="${esc(ph.url)}" alt="" loading="lazy"></div><figcaption>${esc(ph.guest_name)} · ${hm(new Date(ph.ts))}</figcaption></figure></button></div>`;
+      if(isReady(ph)) return `<div class="peg"><button data-id="${esc(ph.id)}" aria-label="Ampliar foto de ${esc(ph.guest_name)}"><figure class="ok" style="${rot}"><div class="ph" style="--red:0">${specials(ph).slice(0,1).map(([c,l,sh])=>`<span class="badge">${esc(sh||l)}</span>`).join("")}<img src="${esc(ph.url)}" alt="" loading="lazy"><span class="wm" aria-hidden="true">${esc(ph.guest_name)}</span></div><figcaption>${hm(new Date(ph.ts))}</figcaption></figure></button></div>`;
       const df = devFilter(pOf(ph));
       return `<div class="peg"><figure style="${rot}" aria-label="Revelándose, lista ${cuando(readyAt(ph))}"><div class="ph" style="--red:${df.red}">${ph.url ? `<img src="${esc(ph.url)}" alt="" style="filter:${df.f}">` : ""}</div><figcaption><b class="cd" data-r="${readyAt(ph).getTime()}">${cd(readyAt(ph).getTime())}</b></figcaption></figure></div>`;
     }).join("");

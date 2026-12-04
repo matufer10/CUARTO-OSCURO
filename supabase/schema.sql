@@ -547,3 +547,117 @@ create trigger co_clear_rev before update on public.events for each row execute 
 
 grant execute on function public.admin_unreveal(text,text) to anon, authenticated;
 select count(*) as deshacer_ok from pg_proc where proname in ('admin_unreveal','admin_reveal_now');
+
+-- ===== Mail manual tras Revelar ahora =====
+alter table public.events add column if not exists mail_hold boolean not null default false;
+drop function if exists public.send_mails();
+create or replace function public.send_mails(p_slug text default null) returns int
+language plpgsql security definer set search_path = public as $$
+declare r record; k text; site text; sender text; n int := 0; body text;
+begin
+  select value into k from public.settings where key = 'resend_key';
+  select value into site from public.settings where key = 'site_url';
+  select value into sender from public.settings where key = 'mail_from';
+  if k is null or site is null or sender is null then return 0; end if;
+  for r in
+    select g.evento, g.guest_id, g.name, g.email, e.nombre, e.formato, count(p.*) as fotos, max(p.taken_at) as ultima
+    from public.guests g
+    join public.events e on e.slug = g.evento
+    join public.photos p on p.evento = g.evento and p.guest_id = g.guest_id
+    where not e.mail_hold and (p_slug is null or g.evento = p_slug)
+    group by g.evento, g.guest_id, g.name, g.email, g.mailed_at, e.nombre, e.formato
+    having max(p.ready_at) <= now() and (g.mailed_at is null or g.mailed_at < max(p.taken_at))
+    limit 50
+  loop
+    body := format(
+      '<div style="font-family:Georgia,serif;background:#2a0c16;color:#f8e6e2;padding:32px;border-radius:16px;max-width:520px">'
+      || '<p style="font-family:monospace;color:#ff8a2a;letter-spacing:2px;margin:0">CUARTO OSCURO</p>'
+      || '<h1 style="font-weight:400;font-size:30px;margin:12px 0">%s, tus fotos salieron del cuarto oscuro.</h1>'
+      || '<p style="font-family:Arial,sans-serif;font-size:16px;line-height:1.5">Se revelaron tus %s %s de <b>%s</b>. Ahí están, junto a las de todos los invitados.</p>'
+      || '<p><a href="%s/#album-%s" style="display:inline-block;background:#f8e6e2;color:#2a0c16;padding:14px 22px;border-radius:12px;text-decoration:none;font-family:Arial,sans-serif;font-weight:bold">Ver el álbum</a></p>'
+      || '</div>',
+      r.name, r.fotos, case when r.fotos = 1 then 'foto' else 'fotos' end, r.nombre, site, r.evento);
+    perform net.http_post(
+      url := 'https://api.resend.com/emails',
+      headers := jsonb_build_object('Authorization', 'Bearer ' || k, 'Content-Type', 'application/json'),
+      body := jsonb_build_object('from', sender, 'to', jsonb_build_array(r.email),
+                                 'subject', 'Tus fotos de ' || r.nombre || ' ya se revelaron', 'html', body));
+    update public.guests set mailed_at = now() where evento = r.evento and guest_id = r.guest_id;
+    n := n + 1;
+  end loop;
+  return n;
+end $$;
+
+revoke execute on function public.send_mails(text) from anon, authenticated, public;
+
+create or replace function public.admin_list(p_key text) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if not public.is_admin(p_key) then raise exception 'clave_incorrecta'; end if;
+  return coalesce((select jsonb_agg(public.ev_json(e) || jsonb_build_object(
+      'fotos',     (select count(*) from public.photos p where p.evento = e.slug),
+      'invitados', (select count(*) from public.guests g where g.evento = e.slug),
+      'revelado',  e.rev_prev is not null,
+      'mailHold',  e.mail_hold,
+      'mailsOk',   (select count(*) = 3 from public.settings s where s.key in ('resend_key','site_url','mail_from')),
+      'now', now()) order by e.fecha desc) from public.events e), '[]'::jsonb);
+end $$;
+
+create or replace function public.admin_reveal_now(p_key text, p_slug text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare e public.events;
+begin
+  if not public.is_admin(p_key) then raise exception 'clave_incorrecta'; end if;
+  perform set_config('co.reveal', '1', true);
+  update public.events set
+      rev_prev = coalesce(rev_prev, jsonb_build_object('modo', modo, 'lab', lab)),
+      modo = 'junto', lab = date_trunc('minute', now() at time zone tz), mail_hold = true
+   where slug = p_slug returning * into e;
+  if not found then raise exception 'evento_inexistente'; end if;
+  perform set_config('co.reveal', '', true);
+  update public.photos set ready_at = now() where evento = p_slug and ready_at > now();
+  return public.ev_json(e);
+end $$;
+
+create or replace function public.admin_unreveal(p_key text, p_slug text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare e public.events;
+begin
+  if not public.is_admin(p_key) then raise exception 'clave_incorrecta'; end if;
+  perform set_config('co.reveal', '1', true);
+  update public.events set
+      modo = coalesce(rev_prev->>'modo', modo),
+      lab = case when rev_prev ? 'lab' then (rev_prev->>'lab')::timestamp else lab end,
+      rev_prev = null, mail_hold = false
+   where slug = p_slug and rev_prev is not null returning * into e;
+  if not found then raise exception 'sin_revelado'; end if;
+  perform set_config('co.reveal', '', true);
+  update public.photos set ready_at = case when e.modo = 'junto' and e.lab is not null then e.lab at time zone e.tz
+                                           else taken_at + make_interval(secs => e.horas * 3600) end
+   where evento = p_slug;
+  return public.ev_json(e);
+end $$;
+
+create or replace function public.admin_update_event_clear_rev() returns trigger
+language plpgsql as $$
+begin
+  if current_setting('co.reveal', true) is distinct from '1' and (new.lab is distinct from old.lab or new.modo is distinct from old.modo) then
+    new.rev_prev := null; new.mail_hold := false;
+  end if;
+  return new;
+end $$;
+
+create or replace function public.admin_send_mails(p_key text, p_slug text) returns int
+language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_admin(p_key) then raise exception 'clave_incorrecta'; end if;
+  if (select count(*) from public.settings where key in ('resend_key','site_url','mail_from')) < 3 then raise exception 'mails_sin_configurar'; end if;
+  update public.events set mail_hold = false where slug = p_slug;
+  if not found then raise exception 'evento_inexistente'; end if;
+  return public.send_mails(p_slug);
+end $$;
+grant execute on function public.admin_send_mails(text,text) to anon, authenticated;
+
+select cron.unschedule('cuarto-oscuro-mails') where exists (select 1 from cron.job where jobname = 'cuarto-oscuro-mails');
+select cron.schedule('cuarto-oscuro-mails', '*/10 * * * *', 'select public.send_mails()');
+select count(*) as mails_ok from pg_proc where proname in ('admin_send_mails','send_mails');

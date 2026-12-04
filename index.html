@@ -3064,7 +3064,7 @@ const Demo = {
 const H = () => ({apikey:CONFIG.SUPABASE_KEY, Authorization:"Bearer "+CONFIG.SUPABASE_KEY});
 const ERRS = {evento_inexistente:"Este QR no corresponde a ningún evento", fuera_de_horario:"El rollo está cerrado: el QR funciona sólo durante la fiesta",
   sin_registro:"Volvé a entrar con tu nombre", rollo_terminado:"Ya usaste todas tus fotos", clave_incorrecta:"Clave incorrecta",
-  fin_antes_inicio:"El fin tiene que ser después del inicio", revelado_muy_pronto:"El rollo se revela como mínimo 4 h después del fin de la fiesta", revelado_pasado:"Esa hora de revelado ya pasó. Para revelar ya, usá «Revelar ahora»", sin_revelado:"Este evento no tiene un revelado manual para deshacer"};
+  fin_antes_inicio:"El fin tiene que ser después del inicio", revelado_muy_pronto:"El rollo se revela como mínimo 4 h después del fin de la fiesta", revelado_pasado:"Esa hora de revelado ya pasó. Para revelar ya, usá «Revelar ahora»", sin_revelado:"Este evento no tiene un revelado manual para deshacer", mails_sin_configurar:"Los mails todavía no están configurados (falta dominio y Resend). Compartí el link del álbum a mano"};
 async function api(fn, args){
   let res;
   try{ res = await fetch(`${CONFIG.SUPABASE_URL}/rest/v1/rpc/${fn}`, {method:"POST", headers:{...H(),"Content-Type":"application/json"}, body:JSON.stringify(args)}); }
@@ -3547,6 +3547,8 @@ async function drawAdmin(){
         <button class="btn ghost" data-copy="${esc(albumLink(ev))}">Copiar link álbum</button>
         <button class="btn ghost" data-edit="${esc(ev.slug)}" style="grid-column:1/-1">Editar evento</button>
         <button class="btn ghost rev" data-rev="${esc(ev.slug)}" style="grid-column:1/-1">${ev.revelado ? "Deshacer revelado" : "Revelar ahora"}</button>
+        ${ev.mailHold ? `<button class="btn" data-mail="${esc(ev.slug)}" style="grid-column:1/-1">Enviar mail a los invitados</button>
+        <p class="small muted" style="grid-column:1/-1;margin:-4px 0 0">Revelado manual: el mail no sale solo. Mandalo cuando quieras con el botón de arriba.</p>` : ""}
         <form class="revbox" data-revf="${esc(ev.slug)}" data-undo="${ev.revelado ? 1 : ""}" hidden style="grid-column:1/-1">
           <p class="small">${ev.revelado ? "Vuelve el revelado a como estaba antes: las fotos se esconden de nuevo hasta la hora programada." : "Revela todas las fotos del evento en este momento y abre el álbum. Si era una prueba, después podés deshacerlo."}</p>
           <input type="password" autocomplete="current-password" placeholder="Contraseña de administrador" aria-label="Contraseña de administrador">
@@ -3754,6 +3756,13 @@ $("evList").addEventListener("click", async e=>{
   if(rv){ const f = document.querySelector(`[data-revf="${rv.dataset.rev}"]`); f.hidden = false; rv.hidden = true; f.querySelector("input").focus(); return; }
   const rn = e.target.closest("[data-revno]");
   if(rn){ const f = rn.closest(".revbox"); f.hidden = true; f.querySelector("input").value = ""; document.querySelector(`[data-rev="${f.dataset.revf}"]`).hidden = false; return; }
+  const ml = e.target.closest("[data-mail]");
+  if(ml){
+    if(!ml.dataset.arm){ ml.dataset.arm = 1; ml.textContent = "Tocá de nuevo para enviar a todos los invitados"; setTimeout(()=>{ delete ml.dataset.arm; ml.textContent = "Enviar mail a los invitados"; }, 4000); return; }
+    if(!LIVE){ toast("En la demo no se mandan mails"); return; }
+    try{ const n = await api("admin_send_mails", {p_key:adminKey(), p_slug:ml.dataset.mail}); toast(n ? `Mail enviado a ${n} ${n===1?"invitado":"invitados"}` : "Listo: no había invitados con fotos pendientes de aviso"); }
+    catch(err){ delete ml.dataset.arm; ml.textContent = "Enviar mail a los invitados"; return toast(err.message); }
+    drawAdmin(); return; }
   const ed = e.target.closest("[data-edit]");
   if(ed){ const ev = adminEvents.find(x=>x.slug===ed.dataset.edit); if(ev) editEvent(ev); return; }
   const c = e.target.closest("[data-copy]");

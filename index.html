@@ -572,7 +572,7 @@ body.galmode main{display:none}
 </div>
 <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetT">
   <div class="panel">
-    <h2 id="sheetT">¿Con qué película?</h2>
+    <h2 id="sheetT">¿Con qué efecto?</h2>
     <p class="small muted" style="margin:0" id="sheetSub">Elegí y se abre la cámara. Después de sacar, tocá «Usar foto».</p>
     <label class="check misopt" id="misOpt" hidden><input type="checkbox" id="misChk"><span>Esta foto es mi momento especial: <b id="misOptTxt"></b></span></label>
     <div class="filmopts" id="films"></div>
@@ -3370,7 +3370,7 @@ let camReady = false;
 $("openSheet").addEventListener("click", ()=>{
   const last = CONFIG.maxFotos - photos.filter(p=>p.guest_id===guest.id).length === 1;
   document.querySelector("#sheet .panel").classList.toggle("last", last);
-  $("sheetT").textContent = last ? "Última foto del rollo" : "¿Con qué película?";
+  $("sheetT").textContent = last ? "Última foto del rollo" : "¿Con qué efecto?";
   $("sheetSub").textContent = last ? "Te queda 1. Elegila bien: no hay otra." : "Elegí y se abre la cámara. Después de sacar, tocá «Usar foto».";
   const used = photos.some(p=>p.guest_id===guest.id && p.misionFoto);
   $("misOpt").hidden = used; $("misChk").checked = false; $("misOptTxt").textContent = missionFor(CONFIG.evento);
@@ -3389,7 +3389,7 @@ $("films").addEventListener("click", e=>{
 function openCam(){
   $("vf").hidden = $("snap").hidden = $("camX").hidden = $("camFilm").hidden = false; $("openSheet").hidden = true;
   const last = CONFIG.maxFotos - photos.filter(p=>p.guest_id===guest.id).length === 1;
-  $("camFilm").textContent = last ? `Última foto · ${film.name}` : `Película: ${film.name}`;
+  $("camFilm").textContent = last ? `Última foto · ${film.name}` : `Efecto: ${film.name}`;
   $("vf").scrollIntoView({behavior:"smooth", block:"center"});
 }
 function closeCam(){
@@ -3573,7 +3573,7 @@ function tutoSlides(){
   const cuandoRev = CONFIG.modo==="junto" && CONFIG.labTs ? `Todo el rollo se revela junto, <b>${esc(cuando(new Date(CONFIG.labTs)))}</b>.` : `Cada foto se revela <b>${CONFIG.horasRevelado || 3} horas</b> después de sacarla.`;
   return [
     {art: TU_ART.cam, h: "Esta noche sos el fotógrafo", p: `Tenés una cámara descartable con <b>${n} fotos</b>, como las de antes. No hay segunda toma: pensá bien cada una.`},
-    {art: TU_ART.films(FILMS), h: "Elegí la película de cada foto", p: "Antes de cada foto elegís cómo sale: <b>Color 90s</b>, <b>Blanco y negro</b> o <b>Instantánea</b>. Cada foto puede tener la suya."},
+    {art: TU_ART.films(FILMS), h: "Elegí el efecto de cada foto", p: "Antes de cada foto elegís cómo sale: <b>Color 90s</b>, <b>Blanco y negro</b> o <b>Instantánea</b>. Cada foto puede tener la suya."},
     {art: TU_ART.neg, h: "No vas a ver lo que sacás", p: "La foto va directo al cuarto oscuro. En tu rollo solo ves el negativo. Nadie la ve hasta que se revele, ni siquiera vos."},
     {art: TU_ART.star, h: "1 foto especial, no 5", p: `Te toca una consigna secreta, por ejemplo «el brindis». Es para <b>1 sola foto</b>: cuando la saques, la marcás como tu momento especial. <b>Las otras ${n-1} son libres</b>, no tienen que ser del mismo momento.<br><span class="tu-chip">A uno solo le toca la portada del álbum</span>`},
     {art: TU_ART.heart, h: "Las demás, inspirate", p: `Sacá lo que te emocione: un abrazo, una carcajada, una mirada${boda ? ", los novios cuando nadie mira" : ""}. Lo más natural posible, sin poses. Como antes: fotos para sentir, no para mostrar.`},
@@ -3953,11 +3953,11 @@ function paintMission(){
   $("misKick").textContent = port ? "Misión única · sólo vos la tenés" : "Tu momento especial";
   if(port){ $("misTxt").textContent = "La portada del álbum";
     $("misNote").textContent = done ? `Portada lista: tu foto de las ${hm(new Date(done.ts))} va a abrir el álbum. Todos la van a ver primero.`
-      : `De todos los invitados, te tocó a vos. Tu foto va a ser la portada del álbum: la primera que van a ver todos. Es 1 sola de tus ${CONFIG.maxFotos} fotos; las otras, libres. Marcala al elegir la película.`;
+      : `De todos los invitados, te tocó a vos. Tu foto va a ser la portada del álbum: la primera que van a ver todos. Es 1 sola de tus ${CONFIG.maxFotos} fotos; las otras, libres. Marcala al elegir el efecto.`;
     return; }
   $("misNote").textContent = done
     ? `Momento especial cumplido: tu foto de las ${hm(new Date(done.ts))} sale con el momento impreso y tu nombre.`
-    : `Es para 1 sola de tus ${CONFIG.maxFotos} fotos. Las otras ${CONFIG.maxFotos-1}, libres: lo que te emocione. Cuando saques esta, marcala al elegir la película.`;
+    : `Es para 1 sola de tus ${CONFIG.maxFotos} fotos. Las otras ${CONFIG.maxFotos-1}, libres: lo que te emocione. Cuando saques esta, marcala al elegir el efecto.`;
 }
 /* ===== Fotos especiales: llevan su etiqueta, pero siguen en orden de hora ===== */
 function specials(p){

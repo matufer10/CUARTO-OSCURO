@@ -440,3 +440,63 @@ begin
 end $$;
 grant execute on function public.admin_reveal_now(text,text) to anon, authenticated;
 select count(*) as reglas_ok from pg_proc where proname in ('admin_reveal_now','co_check_times');
+
+alter table public.events add column if not exists rev_prev jsonb;
+
+create or replace function public.admin_list(p_key text) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if not public.is_admin(p_key) then raise exception 'clave_incorrecta'; end if;
+  return coalesce((select jsonb_agg(public.ev_json(e) || jsonb_build_object(
+      'fotos',     (select count(*) from public.photos p where p.evento = e.slug),
+      'invitados', (select count(*) from public.guests g where g.evento = e.slug),
+      'revelado',  e.rev_prev is not null,
+      'now', now()) order by e.fecha desc) from public.events e), '[]'::jsonb);
+end $$;
+
+create or replace function public.admin_reveal_now(p_key text, p_slug text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare e public.events;
+begin
+  if not public.is_admin(p_key) then raise exception 'clave_incorrecta'; end if;
+  perform set_config('co.reveal', '1', true);
+  update public.events set
+      rev_prev = coalesce(rev_prev, jsonb_build_object('modo', modo, 'lab', lab)),
+      modo = 'junto', lab = date_trunc('minute', now() at time zone tz)
+   where slug = p_slug returning * into e;
+  if not found then raise exception 'evento_inexistente'; end if;
+  perform set_config('co.reveal', '', true);
+  update public.photos set ready_at = now() where evento = p_slug and ready_at > now();
+  return public.ev_json(e);
+end $$;
+
+create or replace function public.admin_unreveal(p_key text, p_slug text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare e public.events;
+begin
+  if not public.is_admin(p_key) then raise exception 'clave_incorrecta'; end if;
+  perform set_config('co.reveal', '1', true);
+  update public.events set
+      modo = coalesce(rev_prev->>'modo', modo),
+      lab = case when rev_prev ? 'lab' then (rev_prev->>'lab')::timestamp else lab end,
+      rev_prev = null
+   where slug = p_slug and rev_prev is not null returning * into e;
+  if not found then raise exception 'sin_revelado'; end if;
+  perform set_config('co.reveal', '', true);
+  update public.photos set ready_at = case when e.modo = 'junto' and e.lab is not null then e.lab at time zone e.tz
+                                           else taken_at + make_interval(secs => e.horas * 3600) end
+   where evento = p_slug;
+  return public.ev_json(e);
+end $$;
+
+create or replace function public.admin_update_event_clear_rev() returns trigger
+language plpgsql as $$
+begin
+  if current_setting('co.reveal', true) is distinct from '1' and (new.lab is distinct from old.lab or new.modo is distinct from old.modo) then new.rev_prev := null; end if;
+  return new;
+end $$;
+drop trigger if exists co_clear_rev on public.events;
+create trigger co_clear_rev before update on public.events for each row execute function public.admin_update_event_clear_rev();
+
+grant execute on function public.admin_unreveal(text,text) to anon, authenticated;
+select count(*) as deshacer_ok from pg_proc where proname in ('admin_unreveal','admin_reveal_now');

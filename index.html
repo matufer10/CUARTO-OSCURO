@@ -3064,7 +3064,7 @@ const Demo = {
 const H = () => ({apikey:CONFIG.SUPABASE_KEY, Authorization:"Bearer "+CONFIG.SUPABASE_KEY});
 const ERRS = {evento_inexistente:"Este QR no corresponde a ningún evento", fuera_de_horario:"El rollo está cerrado: el QR funciona sólo durante la fiesta",
   sin_registro:"Volvé a entrar con tu nombre", rollo_terminado:"Ya usaste todas tus fotos", clave_incorrecta:"Clave incorrecta",
-  fin_antes_inicio:"El fin tiene que ser después del inicio", revelado_muy_pronto:"El rollo se revela como mínimo 4 h después del fin de la fiesta", revelado_pasado:"Esa hora de revelado ya pasó. Para revelar ya, usá «Revelar ahora»"};
+  fin_antes_inicio:"El fin tiene que ser después del inicio", revelado_muy_pronto:"El rollo se revela como mínimo 4 h después del fin de la fiesta", revelado_pasado:"Esa hora de revelado ya pasó. Para revelar ya, usá «Revelar ahora»", sin_revelado:"Este evento no tiene un revelado manual para deshacer"};
 async function api(fn, args){
   let res;
   try{ res = await fetch(`${CONFIG.SUPABASE_URL}/rest/v1/rpc/${fn}`, {method:"POST", headers:{...H(),"Content-Type":"application/json"}, body:JSON.stringify(args)}); }
@@ -3546,11 +3546,11 @@ async function drawAdmin(){
         <button class="btn ghost" data-copy="${esc(evLink(ev))}">Copiar link QR</button>
         <button class="btn ghost" data-copy="${esc(albumLink(ev))}">Copiar link álbum</button>
         <button class="btn ghost" data-edit="${esc(ev.slug)}" style="grid-column:1/-1">Editar evento</button>
-        <button class="btn ghost rev" data-rev="${esc(ev.slug)}" style="grid-column:1/-1">Revelar ahora</button>
-        <form class="revbox" data-revf="${esc(ev.slug)}" hidden style="grid-column:1/-1">
-          <p class="small">Revela todas las fotos del evento en este momento y abre el álbum. No se puede deshacer.</p>
+        <button class="btn ghost rev" data-rev="${esc(ev.slug)}" style="grid-column:1/-1">${ev.revelado ? "Deshacer revelado" : "Revelar ahora"}</button>
+        <form class="revbox" data-revf="${esc(ev.slug)}" data-undo="${ev.revelado ? 1 : ""}" hidden style="grid-column:1/-1">
+          <p class="small">${ev.revelado ? "Vuelve el revelado a como estaba antes: las fotos se esconden de nuevo hasta la hora programada." : "Revela todas las fotos del evento en este momento y abre el álbum. Si era una prueba, después podés deshacerlo."}</p>
           <input type="password" autocomplete="current-password" placeholder="Contraseña de administrador" aria-label="Contraseña de administrador">
-          <div class="row2"><button type="button" class="btn ghost" data-revno>Cancelar</button><button type="submit" class="btn">Confirmar revelado</button></div>
+          <div class="row2"><button type="button" class="btn ghost" data-revno>Cancelar</button><button type="submit" class="btn">${ev.revelado ? "Confirmar: deshacer" : "Confirmar revelado"}</button></div>
         </form>
         <button class="btn ghost del" data-del="${esc(ev.slug)}">Eliminar evento</button>
       </div></article>`; }).join("")
@@ -3737,9 +3737,14 @@ resetForm();
 $("evList").addEventListener("submit", async e=>{
   const f = e.target.closest(".revbox"); if(!f) return; e.preventDefault();
   const k = f.querySelector("input").value, slug = f.dataset.revf; if(!k) return toast("Poné la contraseña de administrador");
-  if(LIVE){ try{ await api("admin_reveal_now", {p_key:k, p_slug:slug}); }catch(err){ f.querySelector("input").value = ""; return toast(err.code==="clave_incorrecta" ? "Contraseña incorrecta: no se reveló nada" : err.message); } }
-  else { const list = Events.all(), ev = list.find(x=>x.slug===slug); if(ev){ const [i,h] = isoHm(new Date()); ev.modo = "junto"; ev.lab = `${i}T${h}`; Events.save(list); } }
-  toast("Revelado: el álbum ya está abierto"); drawAdmin();
+  const undo = !!f.dataset.undo;
+  if(LIVE){ try{ await api(undo ? "admin_unreveal" : "admin_reveal_now", {p_key:k, p_slug:slug}); }
+    catch(err){ f.querySelector("input").value = ""; return toast(err.code==="clave_incorrecta" ? "Contraseña incorrecta: no se cambió nada" : err.message); } }
+  else { const list = Events.all(), ev = list.find(x=>x.slug===slug);
+    if(ev){ if(undo){ if(ev.revPrev){ ev.modo = ev.revPrev.modo; ev.lab = ev.revPrev.lab; } delete ev.revPrev; ev.revelado = false; }
+      else { ev.revPrev = ev.revPrev || {modo:ev.modo, lab:ev.lab}; const [i,h] = isoHm(new Date()); ev.modo = "junto"; ev.lab = `${i}T${h}`; ev.revelado = true; }
+      Events.save(list); } }
+  toast(undo ? "Revelado deshecho: las fotos vuelven al cuarto oscuro" : "Revelado: el álbum ya está abierto"); drawAdmin();
 });
 $("evList").addEventListener("click", async e=>{
   const q = e.target.closest("[data-png]");

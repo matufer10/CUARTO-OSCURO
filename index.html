@@ -202,6 +202,14 @@ select,input[type=datetime-local],input[type=date],input[type=time],input[type=n
 .tu-sway{transform-origin:50% 0;animation:tuSway 4s ease-in-out infinite}
 @media (prefers-reduced-motion:reduce){.tu-flash,.tu-float,.tu-rev,.tu-sway{animation:none}.tu-rev{opacity:1}}
 .howto{background:none;border:0;color:var(--soft);font:500 14px "DM Sans",sans-serif;text-decoration:underline;text-underline-offset:3px;padding:8px;cursor:pointer;justify-self:center}
+.negp{gap:12px}
+.negbig{width:min(260px,70vw);aspect-ratio:1;margin:0 auto;border-radius:6px;overflow:hidden;background:#1a0204;box-shadow:0 0 0 10px #3a1a10,0 14px 30px #0009;position:relative}
+.negbig img{width:100%;height:100%;object-fit:cover;filter:invert(1) sepia(.6) hue-rotate(-20deg) saturate(1.4) contrast(1.1) blur(.6px);transform:scale(1.04)}
+.negbig .star{position:absolute;top:8px;right:8px;background:var(--acc);color:#fff;border-radius:999px;padding:4px 10px;font:700 12px "DM Sans",sans-serif}
+.negmis{display:grid;gap:8px;text-align:center;background:color-mix(in srgb,var(--acc) 10%,transparent);border:1px dashed color-mix(in srgb,var(--acc) 55%,transparent);border-radius:14px;padding:12px}
+.negmis b{font:400 19px/1.2 "DM Serif Display",serif}
+.negmis p{margin:0;font-size:14px}
+.fr[data-pid],.wait[data-pid]{cursor:zoom-in}
 .fwarn{margin:6px 0 0;font-size:13px;color:#b42318;line-height:1.35}
 input.bad{border-color:#d92d20 !important;box-shadow:0 0 0 1px #d92d20}
 .momtools{display:flex;gap:18px;flex-wrap:wrap}
@@ -569,6 +577,15 @@ body.galmode main{display:none}
   <div class="tu-top"><span class="stamp" id="tuStamp">CUARTO OSCURO</span><button class="tu-skip" id="tuSkip">Saltar</button></div>
   <div class="tu-track" id="tuTrack"></div>
   <div class="tu-foot"><div class="tu-dots" id="tuDots"></div><button class="tu-next" id="tuNext">Siguiente</button></div>
+</div>
+<div class="sheet" id="negSheet" role="dialog" aria-modal="true" aria-labelledby="negT">
+  <div class="panel negp">
+    <div class="negbig" id="negBig"></div>
+    <p class="stamp" id="negT" style="margin:0;text-align:center"></p>
+    <p class="small muted" id="negWhen" style="margin:0;text-align:center"></p>
+    <div id="negMis"></div>
+    <button class="btn ghost" id="negX">Cerrar</button>
+  </div>
 </div>
 <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetT">
   <div class="panel">
@@ -3134,7 +3151,7 @@ const Demo = {
 const H = () => ({apikey:CONFIG.SUPABASE_KEY, Authorization:"Bearer "+CONFIG.SUPABASE_KEY});
 const ERRS = {evento_inexistente:"Este QR no corresponde a ningún evento", fuera_de_horario:"El rollo está cerrado: el QR funciona sólo durante la fiesta",
   sin_registro:"Volvé a entrar con tu nombre", rollo_terminado:"Ya usaste todas tus fotos", clave_incorrecta:"Clave incorrecta",
-  fin_antes_inicio:"El fin tiene que ser después del inicio", revelado_muy_pronto:"El revelado está muy cerca del fin de la fiesta (mínimo 4 h, o activá Modo pruebas)", revelado_pasado:"Esa hora de revelado ya pasó. Para revelar ya, usá «Revelar ahora»", sin_revelado:"Este evento no tiene un revelado manual para deshacer", mails_sin_configurar:"Los mails todavía no están configurados (falta dominio y Resend). Compartí el link del álbum a mano"};
+  fin_antes_inicio:"El fin tiene que ser después del inicio", revelado_muy_pronto:"El revelado está muy cerca del fin de la fiesta (mínimo 4 h, o activá Modo pruebas)", revelado_pasado:"Esa hora de revelado ya pasó. Para revelar ya, usá «Revelar ahora»", sin_revelado:"Este evento no tiene un revelado manual para deshacer", momento_ya_usado:"Ya elegiste tu momento especial en otra foto", ya_revelada:"Esa foto ya se reveló", foto_inexistente:"No encontramos esa foto", mails_sin_configurar:"Los mails todavía no están configurados (falta dominio y Resend). Compartí el link del álbum a mano"};
 async function api(fn, args){
   let res;
   try{ res = await fetch(`${CONFIG.SUPABASE_URL}/rest/v1/rpc/${fn}`, {method:"POST", headers:{...H(),"Content-Type":"application/json"}, body:JSON.stringify(args)}); }
@@ -3187,6 +3204,8 @@ const Live = {
 async function refresh(){
   try{
     const rows = LIVE ? await Live.list() : await Demo.list();
+    const misId = store("misid-" + CONFIG.evento);   // momento especial marcado después de sacar la foto
+    if(misId) rows.forEach(r=>{ if(r.id===misId){ r.misionFoto = true; r.mision ||= missionFor(CONFIG.evento); } });
     photos = rows.map(r => r.url || !r.blob ? r : {...r, url: URL.createObjectURL(r.blob)}).sort((a,b)=>b.ts-a.ts);
   }catch(e){ toast(e.message); }
   render();
@@ -3229,7 +3248,7 @@ function drawRoll(list){
   $("strip").style.gridTemplateColumns = `repeat(${max},minmax(0,1fr))`;
   $("strip").innerHTML = Array.from({length:max}, (_,i)=>{
     const ph = list[i];
-    if(ph) return `<div class="fr${grew && i===n-1 ? " new" : ""}">${ph.url ? `<img src="${esc(ph.url)}" alt="">` : ""}<em>${i+1}</em></div>`;
+    if(ph) return `<div class="fr${grew && i===n-1 ? " new" : ""}" data-pid="${esc(ph.id)}" data-n="${i+1}" role="button" tabindex="0" aria-label="Ver negativo ${i+1}">${ph.url ? `<img src="${esc(ph.url)}" alt="">` : ""}<em>${i+1}</em></div>`;
     return `<div class="fr${i===n ? " next" : ""}">${i+1}</div>`;
   }).join("");
   const sp = $("spool");
@@ -3314,7 +3333,7 @@ const esc = s => String(s).replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"
 const cell = p => {
   if(isReady(p)) return `<button data-id="${esc(p.id)}" aria-label="Foto de ${esc(p.guest_name)}"><img src="${esc(p.url)}" alt="" loading="lazy"></button>`;
   const df = devFilter(pOf(p));
-  return `<div class="wait" style="--red:${df.red}" aria-label="Revelándose, lista ${cuando(readyAt(p))}">${p.url ? `<img src="${esc(p.url)}" alt="" style="filter:${df.f}">` : ""}<span><b class="cd" data-r="${readyAt(p).getTime()}">${cd(readyAt(p).getTime())}</b></span></div>`;
+  return `<div class="wait" data-pid="${esc(p.id)}" role="button" tabindex="0" style="--red:${df.red}" aria-label="Revelándose, lista ${cuando(readyAt(p))}">${p.url ? `<img src="${esc(p.url)}" alt="" style="filter:${df.f}">` : ""}<span><b class="cd" data-r="${readyAt(p).getTime()}">${cd(readyAt(p).getTime())}</b></span></div>`;
 };
 
 const VIEWS = {home:"vHome", gate:"vGate", admin:"vAdmin", couple:"vCouple", welcome:"vWelcome", cam:"vCam", album:"vAlbum"};
@@ -3363,6 +3382,46 @@ $("tAlbum").addEventListener("click", ()=>show("album"));
 const toggleRoll = () => { const r2 = $("roll2"); if(!r2.classList.contains("done")) return; r2.classList.toggle("open");
   $("rollHint").textContent = r2.classList.contains("open") ? "Tocá el rollo para guardarlo" : "Tocá el rollo para ver tus negativos";
   const sp = $("spool"); sp.classList.remove("spin","rew"); void sp.offsetWidth; sp.classList.add("rew"); };
+
+/* Tocar un negativo: se agranda y, si todavía no marcaste tu momento especial, lo podés asignar */
+function openNeg(id){
+  const mine = photos.filter(p=>p.guest_id===guest.id).sort((a,b)=>a.ts-b.ts), ph = mine.find(p=>p.id===id); if(!ph) return;
+  const n = mine.indexOf(ph) + 1, used = mine.find(p=>p.misionFoto), port = isPortada(), mis = port ? "La portada del álbum" : missionFor(CONFIG.evento);
+  $("negBig").innerHTML = (ph.url ? `<img src="${esc(ph.url)}" alt="Negativo de tu foto ${n}">` : "") + (ph.misionFoto ? `<span class="star">★ ${port ? "Portada" : "Momento especial"}</span>` : "");
+  $("negT").textContent = `FOTO ${n} DE ${CONFIG.maxFotos} · ${hm(new Date(ph.ts))}`;
+  $("negWhen").textContent = isReady(ph) ? "Ya se reveló: la ves en el álbum." : `En el cuarto oscuro. Se revela ${cuando(readyAt(ph))}.`;
+  let m = "";
+  if(mis && !isReady(ph)){
+    if(ph.misionFoto) m = `<div class="negmis"><p class="stamp" style="color:var(--acc)">${port ? "Tu portada" : "Tu momento especial"}</p><b>${esc(mis)}</b><p>Esta es la foto que elegiste.</p></div>`;
+    else if(used) m = `<div class="negmis"><p>Tu ${port ? "portada" : "momento especial"} ya es la foto ${mine.indexOf(used)+1}.</p></div>`;
+    else m = `<div class="negmis"><p class="stamp" style="color:var(--acc)">${port ? "Tu portada" : "Tu momento especial"}</p><b>${esc(mis)}</b><p>¿Esta foto es ${port ? "la portada" : "tu momento especial"}? Se puede elegir una sola vez.</p><button class="btn" id="negMark" data-pid="${esc(ph.id)}">Sí, es esta foto</button></div>`;
+  }
+  $("negMis").innerHTML = m;
+  $("negSheet").classList.add("on"); $("negX").focus({preventScroll:true});
+}
+const closeNeg = () => $("negSheet").classList.remove("on");
+$("negX").addEventListener("click", closeNeg);
+$("negSheet").addEventListener("click", async e=>{
+  if(e.target === $("negSheet")) return closeNeg();
+  const b = e.target.closest("#negMark"); if(!b) return;
+  if(!b.dataset.arm){ b.dataset.arm = 1; b.textContent = "Tocá de nuevo para confirmar"; return; }
+  b.disabled = true; const id = b.dataset.pid;
+  try{
+    if(LIVE) await api("mark_special", {p_slug:CONFIG.evento, p_guest:guest.id, p_id:id});
+    store("misid-" + CONFIG.evento, id);
+    await refresh(); paintMission(); openNeg(id); toast(isPortada() ? "Listo: esa foto es la portada del álbum" : "Listo: es tu momento especial");
+  }catch(err){ b.disabled = false; toast(err.message); }
+});
+const negTap = e=>{
+  const f = e.target.closest("[data-pid]"); if(!f) return;
+  const r2 = $("roll2"); if(f.classList.contains("fr") && r2.classList.contains("done") && !r2.classList.contains("open")) return;   // primero se abre el rollo
+  e.stopPropagation(); openNeg(f.dataset.pid);
+};
+$("strip").addEventListener("click", negTap);
+$("mine").addEventListener("click", negTap);
+["strip","mine"].forEach(id=>$(id).addEventListener("keydown", e=>{ if((e.key==="Enter"||e.key===" ") && e.target.closest("[data-pid]")){ e.preventDefault(); negTap(e); } }));
+document.addEventListener("keydown", e=>{ if(e.key==="Escape" && $("negSheet").classList.contains("on")) closeNeg(); });
+
 $("roll2").addEventListener("click", toggleRoll);
 $("roll2").addEventListener("keydown", e=>{ if(e.key==="Enter" || e.key===" "){ e.preventDefault(); toggleRoll(); } });
 /* Sacar foto -> elegir película -> se abre la cámara */
@@ -3956,7 +4015,7 @@ function paintMission(){
       : `De todos los invitados, te tocó a vos. Tu foto va a ser la portada del álbum: la primera que van a ver todos. Es 1 sola de tus ${CONFIG.maxFotos} fotos; las otras, libres. Marcala al elegir el efecto.`;
     return; }
   $("misNote").textContent = done
-    ? `Momento especial cumplido: tu foto de las ${hm(new Date(done.ts))} sale con el momento impreso y tu nombre.`
+    ? (store("misid-" + CONFIG.evento)===done.id ? `Momento especial cumplido: tu foto de las ${hm(new Date(done.ts))} va a salir marcada como momento especial en el álbum.` : `Momento especial cumplido: tu foto de las ${hm(new Date(done.ts))} sale con el momento impreso y tu nombre.`)
     : `Es para 1 sola de tus ${CONFIG.maxFotos} fotos. Las otras ${CONFIG.maxFotos-1}, libres: lo que te emocione. Cuando saques esta, marcala al elegir el efecto.`;
 }
 /* ===== Fotos especiales: llevan su etiqueta, pero siguen en orden de hora ===== */

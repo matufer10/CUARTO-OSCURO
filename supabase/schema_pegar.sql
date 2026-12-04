@@ -654,3 +654,18 @@ begin
 end $$;
 grant execute on function public.admin_config(text), public.admin_set_min_lab(text,numeric) to anon, authenticated;
 select count(*) as minlab_ok from pg_proc where proname in ('admin_config','admin_set_min_lab','co_min_lab');
+
+create or replace function public.mark_special(p_slug text, p_guest text, p_id text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare ph public.photos;
+begin
+  select * into ph from public.photos where id = p_id and evento = p_slug and guest_id = p_guest for update;
+  if not found then raise exception 'foto_inexistente'; end if;
+  if ph.ready_at <= now() then raise exception 'ya_revelada'; end if;
+  if exists (select 1 from public.photos where evento = p_slug and guest_id = p_guest and mision_foto) then raise exception 'momento_ya_usado'; end if;
+  if not exists (select 1 from public.guests where evento = p_slug and guest_id = p_guest and coalesce(mision,'') <> '') then raise exception 'sin_momento'; end if;
+  update public.photos set mision_foto = true where id = p_id;
+  return jsonb_build_object('ok', true, 'id', p_id);
+end $$;
+grant execute on function public.mark_special(text,text,text) to anon, authenticated;
+select count(*) as marcar_ok from pg_proc where proname = 'mark_special';

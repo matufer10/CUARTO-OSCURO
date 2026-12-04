@@ -451,3 +451,38 @@ begin
   return public.ev_json(e);
 end $$;
 grant execute on function public.admin_update_event(text,text,jsonb) to anon, authenticated;
+
+-- ===== Reglas de horarios + Revelar ahora =====
+create or replace function public.co_check_times() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare v_lab timestamptz; labchg boolean; finchg boolean;
+begin
+  if current_setting('co.reveal', true) = '1' then return new; end if;
+  if public.ev_end(new) <= public.ev_start(new) then raise exception 'fin_antes_inicio'; end if;
+  if new.modo = 'junto' and new.lab is not null then
+    v_lab := new.lab at time zone new.tz;
+    labchg := tg_op = 'INSERT' or new.lab is distinct from old.lab or new.modo is distinct from old.modo;
+    finchg := tg_op = 'INSERT' or public.ev_end(new) is distinct from public.ev_end(old);
+    if labchg and v_lab < now() then raise exception 'revelado_pasado'; end if;
+    if (labchg or finchg) and v_lab < public.ev_end(new) + interval '4 hours' then raise exception 'revelado_muy_pronto'; end if;
+  end if;
+  return new;
+end $$;
+drop trigger if exists co_check_times on public.events;
+create trigger co_check_times before insert or update on public.events for each row execute function public.co_check_times();
+
+create or replace function public.admin_reveal_now(p_key text, p_slug text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare e public.events;
+begin
+  if not public.is_admin(p_key) then raise exception 'clave_incorrecta'; end if;
+  perform set_config('co.reveal', '1', true);
+  update public.events set modo = 'junto', lab = date_trunc('minute', now() at time zone tz)
+   where slug = p_slug returning * into e;
+  if not found then raise exception 'evento_inexistente'; end if;
+  perform set_config('co.reveal', '', true);
+  update public.photos set ready_at = now() where evento = p_slug and ready_at > now();
+  return public.ev_json(e);
+end $$;
+grant execute on function public.admin_reveal_now(text,text) to anon, authenticated;
+select count(*) as reglas_ok from pg_proc where proname in ('admin_reveal_now','co_check_times');

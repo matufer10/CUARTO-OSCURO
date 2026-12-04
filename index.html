@@ -29,7 +29,7 @@ a.btn{text-decoration:none;text-align:center}
 .btn.ghost{background:transparent;color:var(--ink);border:1.5px solid var(--line)}
 .btn:disabled{opacity:.45;cursor:not-allowed}
 .btn:focus-visible,input:focus-visible,.chip:focus-visible,.tab:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
-input[type=text],input[type=email]{width:100%;min-height:52px;border-radius:14px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font:16px "DM Sans",sans-serif;padding:0 16px}
+input[type=text],input[type=email],input[type=password]{width:100%;min-height:52px;border-radius:14px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font:16px "DM Sans",sans-serif;padding:0 16px}
 .hero{display:grid;gap:18px;padding-top:10px}
 .roll{position:relative;margin:6px auto 0;width:min(320px,86vw)}
 .roll svg{display:block;width:100%;height:auto}
@@ -136,6 +136,12 @@ select,input[type=datetime-local],input[type=date],input[type=time],input[type=n
 .grp .mom{min-height:34px;padding:4px}
 .grpq{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
 .flabel{margin:8px 0 0;font-size:15px;color:var(--ink)}
+.revbox{display:grid;gap:8px;padding:12px;border:1px solid #f3c5c0;border-radius:12px;background:#fff6f5}
+.revbox[hidden]{display:none}
+.revbox p{margin:0}
+.acts .rev{color:#b42318;border-color:#f3c5c0}
+.fwarn{margin:6px 0 0;font-size:13px;color:#b42318;line-height:1.35}
+input.bad{border-color:#d92d20 !important;box-shadow:0 0 0 1px #d92d20}
 .momtools{display:flex;gap:18px;flex-wrap:wrap}
 .mom input.momt{flex:1;min-width:0;border:1px solid transparent;background:transparent;font:15px/1.35 "DM Sans",sans-serif;color:var(--ink);padding:5px 6px;border-radius:8px}
 .mom input.momt:hover{border-color:var(--line)}.mom input.momt:focus{outline:none;border-color:var(--acc);background:var(--card)}
@@ -335,13 +341,15 @@ body.galmode main{display:none}
       <p class="flabel">Termina <span class="muted small">(el QR se cierra)</span></p>
       <div class="row2"><div><label for="fFechaFin" class="small muted">Fecha</label><input type="text" class="fdate" id="fFechaFin" inputmode="numeric" placeholder="DD/MM/AAAA" maxlength="10" autocomplete="off"></div>
         <div><label for="fFin" class="small muted">Hora (24 h)</label><input type="text" class="ftime" id="fFin" inputmode="numeric" placeholder="HH:MM" maxlength="5" value="04:00" autocomplete="off"></div></div>
+      <p class="fwarn" id="finWarn" hidden></p>
       <label for="fMax">Fotos por invitado</label><input type="number" id="fMax" min="1" max="36" value="5">
       <label for="fModo">Revelado</label>
       <select id="fModo"><option value="junto" selected>Todo el rollo junto, a una hora fija</option><option value="foto">Cada foto, unas horas después de sacarla</option></select>
       <div id="wHrs" hidden><label for="fHrs">Horas de revelado</label><input type="number" id="fHrs" min="0" max="48" step="0.5" value="3"></div>
-      <div id="wLab"><p class="flabel">El laboratorio abre <span class="muted small">(por defecto: 12:00 del día siguiente)</span></p>
+      <div id="wLab"><p class="flabel">El laboratorio abre <span class="muted small">(por defecto 12:00 del día siguiente · mínimo 4 h después del fin)</span></p>
         <div class="row2"><div><label for="fLabD" class="small muted">Fecha</label><input type="text" class="fdate" id="fLabD" inputmode="numeric" placeholder="DD/MM/AAAA" maxlength="10" autocomplete="off"></div>
-          <div><label for="fLabH" class="small muted">Hora (24 h)</label><input type="text" class="ftime" id="fLabH" inputmode="numeric" placeholder="HH:MM" maxlength="5" value="12:00" autocomplete="off"></div></div></div>
+          <div><label for="fLabH" class="small muted">Hora (24 h)</label><input type="text" class="ftime" id="fLabH" inputmode="numeric" placeholder="HH:MM" maxlength="5" value="12:00" autocomplete="off"></div></div>
+        <p class="fwarn" id="labWarn" hidden></p></div>
       <fieldset class="moms" id="grpBox" hidden>
         <legend>Grupos <span class="muted small">(opcional)</span></legend>
         <p class="small muted" style="margin:0 0 6px">Ej: Admin, Marketing, Ventas. Cada invitado elige su grupo al entrar y compiten entre ellos. Cada grupo puede tener sus propios momentos especiales.</p>
@@ -3055,7 +3063,8 @@ const Demo = {
 };
 const H = () => ({apikey:CONFIG.SUPABASE_KEY, Authorization:"Bearer "+CONFIG.SUPABASE_KEY});
 const ERRS = {evento_inexistente:"Este QR no corresponde a ningún evento", fuera_de_horario:"El rollo está cerrado: el QR funciona sólo durante la fiesta",
-  sin_registro:"Volvé a entrar con tu nombre", rollo_terminado:"Ya usaste todas tus fotos", clave_incorrecta:"Clave incorrecta"};
+  sin_registro:"Volvé a entrar con tu nombre", rollo_terminado:"Ya usaste todas tus fotos", clave_incorrecta:"Clave incorrecta",
+  fin_antes_inicio:"El fin tiene que ser después del inicio", revelado_muy_pronto:"El rollo se revela como mínimo 4 h después del fin de la fiesta", revelado_pasado:"Esa hora de revelado ya pasó. Para revelar ya, usá «Revelar ahora»"};
 async function api(fn, args){
   let res;
   try{ res = await fetch(`${CONFIG.SUPABASE_URL}/rest/v1/rpc/${fn}`, {method:"POST", headers:{...H(),"Content-Type":"application/json"}, body:JSON.stringify(args)}); }
@@ -3537,6 +3546,12 @@ async function drawAdmin(){
         <button class="btn ghost" data-copy="${esc(evLink(ev))}">Copiar link QR</button>
         <button class="btn ghost" data-copy="${esc(albumLink(ev))}">Copiar link álbum</button>
         <button class="btn ghost" data-edit="${esc(ev.slug)}" style="grid-column:1/-1">Editar evento</button>
+        <button class="btn ghost rev" data-rev="${esc(ev.slug)}" style="grid-column:1/-1">Revelar ahora</button>
+        <form class="revbox" data-revf="${esc(ev.slug)}" hidden style="grid-column:1/-1">
+          <p class="small">Revela todas las fotos del evento en este momento y abre el álbum. No se puede deshacer.</p>
+          <input type="password" autocomplete="current-password" placeholder="Contraseña de administrador" aria-label="Contraseña de administrador">
+          <div class="row2"><button type="button" class="btn ghost" data-revno>Cancelar</button><button type="submit" class="btn">Confirmar revelado</button></div>
+        </form>
         <button class="btn ghost del" data-del="${esc(ev.slug)}">Eliminar evento</button>
       </div></article>`; }).join("")
     : `<p class="empty muted">Todavía no hay eventos. Creá el primero arriba.</p>`;
@@ -3557,11 +3572,49 @@ document.querySelectorAll(".ftime").forEach(el=>{ el.addEventListener("input", (
   el.value = d.length > 2 ? `${d.slice(0,2)}:${d.slice(2)}` : d; });
   el.addEventListener("blur", ()=>{ const d = el.value.replace(/\D/g,""); if(d.length===1 || d.length===2) el.value = `${pad2(Math.min(23,+d))}:00`; else if(d.length===3) el.value = `0${d[0]}:${d.slice(1)}`; }); });
 let finTouched = false, labTouched = false;
+// reglas: el fin va después del inicio; el rollo se revela como mínimo 4 h después del fin
+const MIN_LAB_H = 4;
+const dtOf = (iso, hm) => iso && hhmmOk(hm) ? new Date(`${iso}T${hm}:00`) : null;
+const isoHm = d => [isoOf(d), `${pad2(d.getHours())}:${pad2(d.getMinutes())}`];
+const fmtDmyHm = d => { const [i,h] = isoHm(d); return `${isoToDmy(i)} ${h}`; };
+function formTimes(){
+  const ini = dtOf(dmyToIso($("fFecha").value), $("fIni").value), fin = dtOf(dmyToIso($("fFechaFin").value), $("fFin").value);
+  const lab = dtOf(dmyToIso($("fLabD").value), $("fLabH").value);
+  const minLab = fin ? new Date(fin.getTime() + MIN_LAB_H*3600e3) : null;
+  return {ini, fin, lab, minLab};
+}
+let editOrig = null;   // al editar: revelado y fin como estaban, para no trabar eventos ya revelados
+function checkTimes(){
+  const {ini, fin, lab, minLab} = formTimes(), junto = $("fModo").value==="junto";
+  const labChg = !editOrig || !lab || lab.getTime() !== editOrig.lab || editOrig.modo !== "junto", finChg = !editOrig || !fin || fin.getTime() !== editOrig.fin;
+  const finBad = !!(ini && fin && fin <= ini);
+  const labPast = !!(junto && !finBad && lab && labChg && lab < new Date());
+  const labSoon = !!(junto && !finBad && !labPast && lab && minLab && (labChg || finChg) && lab < minLab);
+  ["fFechaFin","fFin"].forEach(id=>$(id).classList.toggle("bad", finBad));
+  ["fLabD","fLabH"].forEach(id=>$(id).classList.toggle("bad", labPast || labSoon));
+  $("finWarn").hidden = !finBad; if(finBad) $("finWarn").textContent = `Termina antes de empezar. Tiene que ser después del ${fmtDmyHm(ini)}.`;
+  $("labWarn").hidden = !(labPast || labSoon);
+  if(labPast) $("labWarn").textContent = "Esa hora ya pasó. Para revelar ya, usá «Revelar ahora» en la tarjeta del evento.";
+  else if(labSoon) $("labWarn").textContent = `Muy pronto: el rollo se revela como mínimo 4 h después del fin, desde el ${fmtDmyHm(minLab)}.`;
+  return {finBad, labBad: labPast || labSoon, labPast, minLab};
+}
+// si no lo tocaste a mano, el revelado sigue al fin: 12:00 del día siguiente al inicio, o fin + 4 h si eso es más tarde
+function autoLab(){
+  if(labTouched) return;
+  const ini = dmyToIso($("fFecha").value), {minLab} = formTimes(); if(!ini) return;
+  let d = new Date(`${addDaysIso(ini,1)}T12:00:00`);
+  const piso = new Date(Math.max(minLab ? minLab.getTime() : 0, Date.now() + 5*60e3));
+  if(d < piso){ d = new Date(piso); if(d.getMinutes()%30 || d.getSeconds()){ d.setMinutes(d.getMinutes() + 30 - d.getMinutes()%30, 0, 0); } }
+  const [i,h] = isoHm(d); $("fLabD").value = isoToDmy(i); $("fLabH").value = h;
+}
 $("fFechaFin").addEventListener("input", ()=>{ finTouched = true; });
-$("fLabD").addEventListener("input", ()=>{ labTouched = true; });
+["fLabD","fLabH"].forEach(id=>$(id).addEventListener("input", ()=>{ labTouched = true; }));
 $("fFecha").addEventListener("input", ()=>{ const iso = dmyToIso($("fFecha").value); if(!iso) return;
-  if(!finTouched) $("fFechaFin").value = isoToDmy(addDaysIso(iso, 1));
-  if(!labTouched) $("fLabD").value = isoToDmy(addDaysIso(iso, 1)); });
+  if(!finTouched) $("fFechaFin").value = isoToDmy(addDaysIso(iso, 1)); });
+// si la fecha de fin queda antes que la de inicio, se corrige sola al día de inicio
+$("fFechaFin").addEventListener("blur", ()=>{ const a = dmyToIso($("fFecha").value), b = dmyToIso($("fFechaFin").value);
+  if(a && b && b < a){ $("fFechaFin").value = isoToDmy(a); toast("La fiesta no puede terminar antes de empezar"); } autoLab(); checkTimes(); });
+["fFecha","fIni","fFechaFin","fFin","fLabD","fLabH"].forEach(id=>{ $(id).addEventListener("input", ()=>{ autoLab(); checkTimes(); }); $(id).addEventListener("blur", ()=>{ autoLab(); checkTimes(); }); });
 
 /* Grupos (fiestas y eventos): cada uno con sus momentos especiales; todo se edita en el lugar */
 let grps = [];   // {id, nombre, misiones:[]}
@@ -3614,16 +3667,16 @@ const fmtLabels = () => { const b = $("fFmt").value==="boda";
   $("fNovL").textContent = b ? "Novios" : "Nombre del evento"; $("fNov").placeholder = b ? "Lucía & Tomás" : "Cumple 40 de Caro · Fin de año Empresa X"; };
 $("fFmt").addEventListener("change", ()=>{ resetMoms(); syncGrpBox(); fmtLabels(); });
 const syncModo = () => { const j = $("fModo").value==="junto"; $("wHrs").hidden = j; $("wLab").hidden = !j; };
-$("fModo").addEventListener("change", syncModo);
+$("fModo").addEventListener("change", ()=>{ syncModo(); checkTimes(); });
 
 let editSlug = null, adminEvents = [];
 function resetForm(){
-  editSlug = null; finTouched = labTouched = false;
+  editSlug = null; editOrig = null; finTouched = labTouched = false;
   const hoy = isoOf(new Date());
   $("fFmt").value = "boda"; $("fNov").value = ""; $("fFecha").value = isoToDmy(hoy); $("fIni").value = "19:00";
   $("fFechaFin").value = isoToDmy(addDaysIso(hoy, 1)); $("fFin").value = "04:00"; $("fMax").value = 5;
   $("fModo").value = "junto"; $("fHrs").value = 3; $("fLabD").value = isoToDmy(addDaysIso(hoy, 1)); $("fLabH").value = "12:00"; $("fVel").checked = true;
-  moms = []; resetMoms(); grps = []; syncGrpBox(); fmtLabels(); syncModo();
+  moms = []; resetMoms(); grps = []; syncGrpBox(); fmtLabels(); syncModo(); autoLab(); checkTimes();
   $("fTitle").textContent = "Nuevo evento"; $("fSubmit").textContent = "Crear evento y QR"; $("fCancel").hidden = true; $("evForm").classList.remove("editing");
 }
 function editEvent(ev){
@@ -3638,6 +3691,7 @@ function editEvent(ev){
   moms = base.map(t=>({t, on: usados ? usados.includes(t) : true})).concat((usados || []).filter(t=>!base.includes(t)).map(t=>({t, on:true, propio:true})));
   drawMoms();
   grps = JSON.parse(JSON.stringify(ev.grupos || [])); syncGrpBox(); syncModo();
+  { const t = formTimes(); editOrig = {lab: t.lab ? t.lab.getTime() : null, fin: t.fin ? t.fin.getTime() : null, modo: ev.modo || "foto"}; } checkTimes();
   $("fTitle").textContent = `Editar: ${ev.novios}`; $("fSubmit").textContent = "Guardar cambios"; $("fCancel").hidden = false; $("evForm").classList.add("editing");
   $("evForm").scrollIntoView({behavior:"smooth", block:"start"});
 }
@@ -3657,7 +3711,8 @@ $("evForm").addEventListener("submit", async e=>{
   let lab = "";
   if(modo==="junto"){ const d = dmyToIso($("fLabD").value), h = $("fLabH").value;
     if(!d || !hhmmOk(h)){ $("fLabD").focus(); return toast("Laboratorio: fecha DD/MM/AAAA y hora HH:MM"); }
-    lab = `${d}T${h}`; }
+    lab = `${d}T${h}`;
+    const ck = checkTimes(); if(ck.labBad){ $("fLabD").focus(); return toast($("labWarn").textContent); } }
   const misiones = [...new Set(moms.filter(m=>m.on && m.t.trim()).map(m=>m.t.trim()))].slice(0,60);
   if(!misiones.length) return toast("Dejá al menos un momento especial activo");
   const grupos = formato==="fiesta" ? grps.filter(g=>g.nombre.trim()).map(g=>({id:g.id, nombre:g.nombre.trim(), misiones:g.misiones.map(m=>m.trim()).filter(Boolean)})) : [];
@@ -3679,10 +3734,21 @@ $("evForm").addEventListener("submit", async e=>{
   document.querySelector(`[data-slug="${slug}"]`)?.scrollIntoView({behavior:"smooth", block:"start"});
 });
 resetForm();
+$("evList").addEventListener("submit", async e=>{
+  const f = e.target.closest(".revbox"); if(!f) return; e.preventDefault();
+  const k = f.querySelector("input").value, slug = f.dataset.revf; if(!k) return toast("Poné la contraseña de administrador");
+  if(LIVE){ try{ await api("admin_reveal_now", {p_key:k, p_slug:slug}); }catch(err){ f.querySelector("input").value = ""; return toast(err.code==="clave_incorrecta" ? "Contraseña incorrecta: no se reveló nada" : err.message); } }
+  else { const list = Events.all(), ev = list.find(x=>x.slug===slug); if(ev){ const [i,h] = isoHm(new Date()); ev.modo = "junto"; ev.lab = `${i}T${h}`; Events.save(list); } }
+  toast("Revelado: el álbum ya está abierto"); drawAdmin();
+});
 $("evList").addEventListener("click", async e=>{
   const q = e.target.closest("[data-png]");
   if(q){ const blob = await qrPNG(`${CONFIG.BASE_URL}#${q.dataset.png}`, q.dataset.name, q.dataset.n);
     if(await saveFile(`QR_${clean(q.dataset.name)}.png`, blob)) toast("QR descargado: listo para imprimir"); return; }
+  const rv = e.target.closest("[data-rev]");
+  if(rv){ const f = document.querySelector(`[data-revf="${rv.dataset.rev}"]`); f.hidden = false; rv.hidden = true; f.querySelector("input").focus(); return; }
+  const rn = e.target.closest("[data-revno]");
+  if(rn){ const f = rn.closest(".revbox"); f.hidden = true; f.querySelector("input").value = ""; document.querySelector(`[data-rev="${f.dataset.revf}"]`).hidden = false; return; }
   const ed = e.target.closest("[data-edit]");
   if(ed){ const ev = adminEvents.find(x=>x.slug===ed.dataset.edit); if(ev) editEvent(ev); return; }
   const c = e.target.closest("[data-copy]");

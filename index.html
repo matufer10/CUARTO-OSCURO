@@ -4123,7 +4123,7 @@ async function drawCouple(ev){
   $("cpGrid").classList.toggle("revealing", !!first);
   $("cpGrid").innerHTML = galList.length ? galList.map((p,i)=>{
     const sp = specials(p)[0];
-    return `<button class="gi" data-id="${esc(p.id)}" aria-label="Ampliar foto de ${esc(p.guest_name)}, ${hm(new Date(p.ts))}"><img src="${esc(p.url)}" alt="" loading="lazy" style="animation-delay:${first ? Math.min(i*90, 2600) : 0}ms">${sp ? `<span class="gtag">${esc(sp[2]||sp[1])}</span>` : ""}<span class="gcap">Foto de <b>${esc(p.guest_name)}</b> · ${hm(new Date(p.ts))}${p.portada ? `<i>La portada del álbum</i>` : p.misionFoto && p.mision ? `<i>${esc(p.mision)}</i>` : ""}</span></button>`; }).join("")
+    return `<button class="gi" data-id="${esc(p.id)}" aria-label="Ampliar foto de ${esc(p.guest_name)}, ${hm(new Date(p.ts))}"><img src="${esc(p.url)}" alt="" loading="lazy" style="animation-delay:${first ? Math.min(i*90, 2600) : 0}ms">${sp ? `<span class="gtag">${esc(sp[2]||sp[1])}</span>` : ""}</button>`; }).join("")
     : `<p class="gempty" style="column-span:all">${photos.length ? `Las fotos siguen en el cuarto oscuro. La primera sale ${cuando(readyAt(waiting[0]))}.` : "Todavía no hay fotos en este rollo."}</p>`;
   if(first) store(key, "1");
   $("cpZip").hidden = !ready.length || !canDownload();

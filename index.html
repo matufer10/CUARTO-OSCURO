@@ -210,6 +210,14 @@ select,input[type=datetime-local],input[type=date],input[type=time],input[type=n
 .negmis b{font:400 19px/1.2 "DM Serif Display",serif}
 .negmis p{margin:0;font-size:14px}
 .fr[data-pid],.wait[data-pid]{cursor:zoom-in}
+.adtabs{position:sticky;top:0;z-index:5;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:5px;margin:4px 0 14px;border-radius:16px;background:var(--card);border:1px solid var(--line);box-shadow:0 6px 16px #0000000f}
+.adtabs[hidden]{display:none}
+.adtabs button{min-height:48px;border:0;border-radius:12px;background:none;color:var(--soft);font:600 13.5px/1.15 "DM Sans",sans-serif;cursor:pointer;padding:4px 2px}
+.adtabs button[aria-selected=true]{background:var(--wine);color:var(--bg)}
+.adtabs i{display:inline-block;min-width:18px;font-style:normal;font-size:11.5px;padding:1px 5px;border-radius:99px;background:var(--line);color:var(--ink)}
+.adtabs button[aria-selected=true] i{background:#ffffff33;color:var(--bg)}
+.adtabs i:empty{display:none}
+.tabempty{text-align:center;padding:26px 10px}
 .fwarn{margin:6px 0 0;font-size:13px;color:#b42318;line-height:1.35}
 input.bad{border-color:#d92d20 !important;box-shadow:0 0 0 1px #d92d20}
 .momtools{display:flex;gap:18px;flex-wrap:wrap}
@@ -409,6 +417,12 @@ body.galmode main{display:none}
       <input type="password" id="aKey" autocomplete="current-password" style="width:100%;min-height:52px;border-radius:14px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);font:16px 'DM Sans',sans-serif;padding:0 16px">
       <button class="btn" type="submit">Entrar</button>
     </form>
+    <nav class="adtabs" id="adTabs" role="tablist" aria-label="Eventos" hidden>
+      <button role="tab" data-tab="crear" aria-selected="false">Crear evento</button>
+      <button role="tab" data-tab="live" aria-selected="false">En curso <i id="nLive"></i></button>
+      <button role="tab" data-tab="soon" aria-selected="false">Próximos <i id="nSoon"></i></button>
+      <button role="tab" data-tab="done" aria-selected="false">Finalizados <i id="nDone"></i></button>
+    </nav>
     <label class="testmode" id="testWrap" hidden><input type="checkbox" id="testMode"> <span><b>Modo pruebas</b><br><span class="small muted">Sin mínimo de 4 h entre el fin de la fiesta y el revelado del rollo. Apagalo antes de un evento real.</span></span></label>
     <form class="dev on adminform" id="evForm" novalidate>
       <h2 style="font-size:24px" id="fTitle">Nuevo evento</h2>
@@ -453,6 +467,7 @@ body.galmode main{display:none}
       <button class="btn" type="submit" id="fSubmit">Crear evento y QR</button>
       <button class="btn ghost" type="button" id="fCancel" hidden>Cancelar edición</button>
     </form>
+    <p class="tabempty muted" id="tabEmpty" hidden></p>
     <div id="evList" class="evlist"></div>
     <p class="note small" id="adminNote">Demo: los eventos y las fotos se guardan en este teléfono.</p>
     <button class="btn ghost" id="logout" hidden>Salir del panel</button>
@@ -3702,23 +3717,46 @@ $("loginForm").addEventListener("submit", async e=>{
   catch(err){ toast(err.message); }
 });
 $("logout").addEventListener("click", ()=>{ try{ sessionStorage.removeItem("co_admin"); }catch(e){} drawAdmin(); });
+
+/* Pestañas del panel: crear / en curso / próximos / finalizados */
+let adTab = null;
+function setTab(t, scroll){
+  adTab = t; try{ sessionStorage.setItem("co_tab", t); }catch(e){}
+  document.querySelectorAll("#adTabs [data-tab]").forEach(b=>b.setAttribute("aria-selected", String(b.dataset.tab===t)));
+  const crear = t==="crear";
+  $("evForm").hidden = !crear; $("testWrap").hidden = !crear || !LIVE;
+  document.querySelectorAll("#evList > .ev").forEach(a=>{ a.hidden = crear || a.dataset.st !== t; });
+  const n = crear ? 0 : document.querySelectorAll(`#evList > .ev[data-st="${t}"]`).length;
+  $("tabEmpty").hidden = crear || n > 0;
+  $("tabEmpty").innerHTML = {live:"No hay eventos en curso ahora.", soon:"No hay eventos próximos.", done:"Todavía no hay eventos finalizados."}[t] + ` <button type="button" class="howto" data-tab="crear">Crear un evento</button>`;
+  if(scroll) $("adTabs").scrollIntoView({behavior:"smooth", block:"start"});
+}
+$("adTabs").addEventListener("click", e=>{ const b = e.target.closest("[data-tab]"); if(b) setTab(b.dataset.tab); });
+$("evList").parentNode.addEventListener("click", e=>{ const b = e.target.closest("#tabEmpty [data-tab]"); if(b) setTab(b.dataset.tab); });
+
 async function drawAdmin(){
   $("adminNote").hidden = LIVE; $("logout").hidden = !LIVE || !adminKey();
   let list, rows = [];
   if(LIVE){
-    if(!adminKey()){ $("loginForm").hidden = false; $("evForm").hidden = true; $("testWrap").hidden = true; $("evList").innerHTML = ""; return; }
+    if(!adminKey()){ $("loginForm").hidden = false; $("evForm").hidden = true; $("testWrap").hidden = true; $("adTabs").hidden = true; $("tabEmpty").hidden = true; $("evList").innerHTML = ""; return; }
     try{ list = await api("admin_list", {p_key: adminKey()}); }
     catch(e){ if(e.code==="clave_incorrecta"){ try{ sessionStorage.removeItem("co_admin"); }catch(x){} return drawAdmin(); } toast(e.message); return; }
     $("loginForm").hidden = true; $("evForm").hidden = false;
     try{ const cfg = await api("admin_config", {p_key: adminKey()}); setMinLab(+cfg.minLabH); }catch(e){}
-    list.sort((a,b)=>String(b.fecha).localeCompare(String(a.fecha)));
   } else { list = Events.all().sort((a,b)=>a.fecha.localeCompare(b.fecha)); rows = await Demo.all(); }
+  // orden: en curso y próximos, el que empieza antes primero; finalizados, el más reciente primero
+  list.sort((a,b)=>{ const sa = statusOf(a), sb = statusOf(b), wa = windowOf(a), wb = windowOf(b);
+    if(sa!==sb) return ["live","soon","done"].indexOf(sa) - ["live","soon","done"].indexOf(sb);
+    return sa==="done" ? wb.end - wa.end : wa.start - wb.start; });
   adminEvents = list;
-  const lab = {soon:"Próximo", live:"En curso", done:"Terminado"};
+  const cnt = {live:0, soon:0, done:0}; list.forEach(ev=>cnt[statusOf(ev)]++);
+  $("nLive").textContent = cnt.live || ""; $("nSoon").textContent = cnt.soon || ""; $("nDone").textContent = cnt.done || "";
+  $("adTabs").hidden = false;
+  const lab = {soon:"Próximo", live:"En curso", done:"Finalizado"};
   $("evList").innerHTML = list.length ? list.map(ev=>{
     const w = windowOf(ev), st = statusOf(ev), ph = rows.filter(r=>r.evento===ev.slug);
     const nF = LIVE ? ev.fotos : ph.length, gs = LIVE ? ev.invitados : new Set(ph.map(r=>r.guest_id)).size;
-    return `<article class="ev" data-slug="${esc(ev.slug)}">
+    return `<article class="ev" data-slug="${esc(ev.slug)}" data-st="${st}">
       <div><span class="chipst ${st}">${lab[st]}</span></div>
       <h3>${esc(ev.novios)}</h3><p class="meta" style="margin-top:-6px">${(ev.formato||"boda")==="fiesta" ? "Fiesta o evento" : "Boda"}${ev.misiones && ev.misiones.length ? ` · ${ev.misiones.length} momentos especiales` : ""}${ev.grupos && ev.grupos.length ? ` · Grupos: ${ev.grupos.map(g=>esc(g.nombre)).join(", ")}` : ""}</p>
       <p class="meta">${fmtDay(w.start)} · QR activo de ${hm(w.start)} a ${hm(w.end)}<br>${ev.maxFotos} fotos por invitado · ${(ev.modo||"foto")==="junto" ? `revelado junto: ${fmtDay(new Date(ev.labTs || ev.lab))} ${hm(new Date(ev.labTs || ev.lab))}` : `revelado ${ev.horas} h`}${ev.veladas?" · con veladas":""} · ${nF} fotos de ${gs} ${gs===1?"invitado":"invitados"}</p>
@@ -3740,7 +3778,11 @@ async function drawAdmin(){
         </form>
         <button class="btn ghost del" data-del="${esc(ev.slug)}">Eliminar evento</button>
       </div></article>`; }).join("")
-    : `<p class="empty muted">Todavía no hay eventos. Creá el primero arriba.</p>`;
+    : "";
+  let t = adTab; if(!t){ try{ t = sessionStorage.getItem("co_tab"); }catch(e){} }
+  if(!t || (t!=="crear" && !cnt[t] && !editSlug)) t = cnt.live ? "live" : cnt.soon ? "soon" : list.length ? (t || "crear") : "crear";
+  if(!list.length) t = "crear";
+  setTab(editSlug ? "crear" : t);
 }
 $("cpSim").addEventListener("input", e=>{ off = +e.target.value*60e3; $("sim").value = e.target.value; if(curEv) drawCouple(curEv); });
 /* ===== Formulario de evento: crear y editar ===== */
@@ -3936,9 +3978,9 @@ function editEvent(ev){
   grps = JSON.parse(JSON.stringify(ev.grupos || [])); syncGrpBox(); syncModo();
   { const t = formTimes(); editOrig = {lab: t.lab ? t.lab.getTime() : null, fin: t.fin ? t.fin.getTime() : null, modo: ev.modo || "foto"}; } checkTimes();
   $("fTitle").textContent = `Editar: ${ev.novios}`; $("fSubmit").textContent = "Guardar cambios"; $("fCancel").hidden = false; $("evForm").classList.add("editing");
-  $("evForm").scrollIntoView({behavior:"smooth", block:"start"});
+  setTab("crear", true);
 }
-$("fCancel").addEventListener("click", resetForm);
+$("fCancel").addEventListener("click", ()=>{ const s = editSlug; resetForm(); const card = s && document.querySelector(`[data-slug="${s}"]`); if(card){ setTab(card.dataset.st); card.scrollIntoView({behavior:"smooth", block:"start"}); } });
 $("evForm").addEventListener("submit", async e=>{
   e.preventDefault();
   const novios = $("fNov").value.trim(), formato = $("fFmt").value;
@@ -3974,7 +4016,8 @@ $("evForm").addEventListener("submit", async e=>{
   }
   const editado = !!editSlug;
   resetForm(); toast(editado ? "Cambios guardados" : "Evento creado con su QR"); await drawAdmin();
-  document.querySelector(`[data-slug="${slug}"]`)?.scrollIntoView({behavior:"smooth", block:"start"});
+  const card = document.querySelector(`[data-slug="${slug}"]`);
+  if(card){ setTab(card.dataset.st); card.scrollIntoView({behavior:"smooth", block:"start"}); }
 });
 resetForm();
 $("evList").addEventListener("submit", async e=>{

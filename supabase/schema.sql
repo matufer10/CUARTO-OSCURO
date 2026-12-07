@@ -719,3 +719,34 @@ begin
 end $$;
 grant execute on function public.mark_special(text,text,text) to anon, authenticated;
 select count(*) as marcar_ok from pg_proc where proname = 'mark_special';
+
+-- ===== Formato viaje: fotos por día =====
+alter table public.events drop constraint if exists events_formato_check;
+alter table public.events add constraint events_formato_check check (formato in ('boda','fiesta','viaje'));
+
+create or replace function public.add_photo(p_slug text, p_guest text, p_id text, p_velada boolean, p_mision_foto boolean)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare e public.events; n int; ready timestamptz; path text := p_slug || '/' || p_guest || '/' || p_id || '.jpg';
+begin
+  select * into e from public.events where slug = p_slug for update;
+  if not found then raise exception 'evento_inexistente'; end if;
+  if now() not between public.ev_start(e) and public.ev_end(e) then raise exception 'fuera_de_horario'; end if;
+  if not exists (select 1 from public.guests where evento = p_slug and guest_id = p_guest) then raise exception 'sin_registro'; end if;
+  if e.formato = 'viaje' then
+    select count(*) into n from public.photos where evento = p_slug and guest_id = p_guest
+      and (taken_at at time zone e.tz)::date = (now() at time zone e.tz)::date;
+    if n >= e.max_fotos then raise exception 'rollo_del_dia_terminado'; end if;
+  else
+    select count(*) into n from public.photos where evento = p_slug and guest_id = p_guest;
+    if n >= e.max_fotos then raise exception 'rollo_terminado'; end if;
+  end if;
+  if p_mision_foto and exists (select 1 from public.photos where evento = p_slug and guest_id = p_guest and mision_foto) then
+    p_mision_foto := false;
+  end if;
+  ready := case when e.modo = 'junto' and e.lab is not null then e.lab at time zone e.tz
+                else now() + make_interval(secs => e.horas * 3600) end;
+  insert into public.photos(id, evento, guest_id, path, velada, mision_foto, ready_at)
+  values (p_id, p_slug, p_guest, path, coalesce(p_velada,false), coalesce(p_mision_foto,false), ready);
+  return jsonb_build_object('id', p_id, 'path', path, 'ready_at', ready, 'taken_at', now());
+end $$;
+select count(*) as viaje_ok from pg_constraint where conname = 'events_formato_check' and pg_get_constraintdef(oid) like '%viaje%';

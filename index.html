@@ -427,7 +427,7 @@ body.galmode main{display:none}
     <form class="dev on adminform" id="evForm" novalidate>
       <h2 style="font-size:24px" id="fTitle">Nuevo evento</h2>
       <label for="fFmt">Formato</label>
-      <select id="fFmt"><option value="boda">Boda · novios, familias que compiten</option><option value="fiesta">Fiesta o evento · particular, de marca o de trabajo</option></select>
+      <select id="fFmt"><option value="boda">Boda · novios, familias que compiten</option><option value="fiesta">Fiesta o evento · particular, de marca o de trabajo</option><option value="viaje">Viaje · fotos por día, todo se revela al final</option></select>
       <label for="fNov" id="fNovL">Novios</label><input type="text" id="fNov" maxlength="50" placeholder="Lucía & Tomás">
       <p class="flabel">Empieza <span class="muted small">(el QR se abre)</span></p>
       <div class="row2"><div><label for="fFecha" class="small muted">Fecha</label><input type="text" class="fdate" id="fFecha" inputmode="numeric" placeholder="DD/MM/AAAA" maxlength="10" autocomplete="off"></div>
@@ -436,8 +436,9 @@ body.galmode main{display:none}
       <div class="row2"><div><label for="fFechaFin" class="small muted">Fecha</label><input type="text" class="fdate" id="fFechaFin" inputmode="numeric" placeholder="DD/MM/AAAA" maxlength="10" autocomplete="off"></div>
         <div><label for="fFin" class="small muted">Hora (24 h)</label><input type="text" class="ftime" id="fFin" inputmode="numeric" placeholder="HH:MM" maxlength="5" value="04:00" autocomplete="off"></div></div>
       <p class="fwarn" id="finWarn" hidden></p>
-      <label for="fMax">Fotos por invitado</label><input type="number" id="fMax" min="1" max="36" value="5">
-      <label for="fModo">Revelado</label>
+      <label for="fMax" id="fMaxL">Fotos por invitado</label><input type="number" id="fMax" min="1" max="36" value="5">
+      <p class="small muted" id="viajeNote" hidden style="margin:-4px 0 0">Todos los días a las 00:00 cada viajero recibe estas fotos de nuevo. Todo el viaje se revela junto al final.</p>
+      <label for="fModo" id="fModoL">Revelado</label>
       <select id="fModo"><option value="junto" selected>Todo el rollo junto, a una hora fija</option><option value="foto">Cada foto, unas horas después de sacarla</option></select>
       <div id="wHrs" hidden><label for="fHrs">Horas de revelado</label><input type="number" id="fHrs" min="0" max="48" step="0.5" value="3"></div>
       <div id="wLab"><p class="flabel">El laboratorio abre <span class="muted small">(por defecto 12:00 del día siguiente<span id="minLabLbl"> · mínimo 4 h después del fin</span>)</span></p>
@@ -478,7 +479,7 @@ body.galmode main{display:none}
   <section id="vWelcome" class="hero">
     <p class="stamp" id="wDate">'26 12 12</p>
     <h1 id="wNames">Lucía &amp; Tomás</h1>
-    <p class="muted">Este es tu rollo <span id="rolloDe">de la boda</span>: <span class="nMax">5</span> fotos para contar la noche a tu manera. Como en las de antes, <span id="revW">cada foto tarda 3 horas en revelarse</span>.</p>
+    <p class="muted">Este es tu rollo <span id="rolloDe">de la boda</span>: <span class="nMax">5</span> <span id="wPer">fotos para contar la noche a tu manera</span>. Como en las de antes, <span id="revW">cada foto tarda 3 horas en revelarse</span>.</p>
     <div class="roll" aria-hidden="true"><svg viewBox="0 0 320 200" id="rollArt"></svg>
       <div class="count"><b class="nMax">5</b><span>exposiciones</span></div></div>
     <label for="gName">¿Cómo te llamás?</label>
@@ -2995,6 +2996,16 @@ const MISIONES = [
   "Una mirada cómplice entre los novios",
   "El último en irse de la pista"
 ];
+const MISIONES_VIAJE = [
+  "El paisaje que te dejó sin palabras",
+  "Alguien del grupo dormido en el viaje",
+  "La comida más rica del viaje",
+  "Todo el grupo en una sola foto",
+  "Un cartel o una calle que te hizo reír",
+  "El atardecer de algún día",
+  "Alguien perdido mirando el mapa",
+  "Un momento que querés recordar en 20 años"
+];
 const MISIONES_FIESTA = [
   "Quien organizó todo, riéndose de verdad",
   "Alguien bailando como si nadie mirara",
@@ -3009,11 +3020,17 @@ const MISIONES_FIESTA = [
   "El cartel o el logo del evento",
   "El último en irse de la pista"
 ];
-const isBoda = () => CONFIG.formato !== "fiesta";
+const isBoda = () => (CONFIG.formato || "boda") === "boda";
+const isViaje = () => CONFIG.formato === "viaje";
+const dayKey = ts => { const d = new Date(ts); return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`; };
+// en un viaje el rollo es del día: a las 00:00 se recarga; en el resto, es todo el evento
+const myAll = () => photos.filter(p=>p.guest_id===guest.id).sort((a,b)=>a.ts-b.ts);
+const myRoll = () => { const m = myAll(); if(!isViaje()) return m; const k = dayKey(now()); return m.filter(p=>dayKey(p.ts)===k); };
+const tripDay = () => { if(!isViaje() || !CONFIG.fecha) return 0; const a = new Date(CONFIG.fecha+"T00:00:00"), b = new Date(now()); return Math.floor((new Date(b.getFullYear(),b.getMonth(),b.getDate()) - a) / 864e5) + 1; };
 const isPortada = () => store("portada-" + CONFIG.evento) === "1";   // el único invitado del evento con la misión de la portada
 function missionFor(slug){
   const srv = store("mis-" + slug); if(srv) return srv;
-  const base = CONFIG.misiones && CONFIG.misiones.length ? CONFIG.misiones : isBoda() ? MISIONES : MISIONES_FIESTA;
+  const base = CONFIG.misiones && CONFIG.misiones.length ? CONFIG.misiones : isBoda() ? MISIONES : isViaje() ? MISIONES_VIAJE : MISIONES_FIESTA;
   const g = grupoDe(guest.lado), list = [...base, ...((g && g.misiones) || [])];   // las de todos + las de su grupo
   const k = "mision-" + slug; let i = store(k);
   if(i === null || i === undefined){ i = String(Math.floor(Math.random()*1000)); store(k, i); }
@@ -3037,13 +3054,14 @@ function statusOf(ev){ const w = windowOf(ev), t = Date.now(); return t < w.star
 const fmtDay = dt => dt.toLocaleDateString("es",{weekday:"long",day:"numeric",month:"long"});
 function applyEvent(ev){
   CONFIG.evento = ev.slug; CONFIG.novios = ev.novios; CONFIG.fecha = ev.fecha; CONFIG.maxFotos = ev.maxFotos; CONFIG.horasRevelado = ev.horas;
-  CONFIG.formato = ev.formato || "boda"; CONFIG.misiones = ev.misiones || []; CONFIG.grupos = ev.grupos || [];
+  CONFIG.formato = ev.formato || "boda"; CONFIG.endTs = windowOf(ev).end.getTime(); CONFIG.misiones = ev.misiones || []; CONFIG.grupos = ev.grupos || [];
   paintGroups();
   document.querySelectorAll(".bodaOnly").forEach(el=>el.hidden = !isBoda());
-  $("rolloDe").textContent = isBoda() ? "de la boda" : "de la fiesta";
+  $("rolloDe").textContent = isBoda() ? "de la boda" : isViaje() ? "del viaje" : "de la fiesta";
   CONFIG.modo = ev.modo || "foto"; CONFIG.labTs = ev.labTs ? Date.parse(ev.labTs) : ev.lab ? new Date(ev.lab).getTime() : 0; CONFIG.veladas = !!ev.veladas;
   paintSides();
-  $("revW").textContent = CONFIG.modo==="junto" ? `todo el rollo se revela junto, ${cuando(new Date(CONFIG.labTs))}` : `cada foto tarda ${ev.horas} horas en revelarse`;
+  $("wPer").textContent = isViaje() ? "fotos por día para contar el viaje a tu manera. A las 00:00 se recarga el rollo" : "fotos para contar la noche a tu manera";
+  $("revW").textContent = isViaje() ? `nadie ve nada hasta el final: todo el viaje se revela junto, ${cuando(new Date(CONFIG.labTs))}` : CONFIG.modo==="junto" ? `todo el rollo se revela junto, ${cuando(new Date(CONFIG.labTs))}` : `cada foto tarda ${ev.horas} horas en revelarse`;
   DEV_MS = ev.horas*3600e3; d = new Date(ev.fecha + "T12:00:00");
   $("wDate").textContent = stampOf(d); $("wNames").textContent = ev.novios;
   document.querySelectorAll(".nMax").forEach(el=>el.textContent = ev.maxFotos);
@@ -3174,7 +3192,7 @@ const Demo = {
 };
 const H = () => ({apikey:CONFIG.SUPABASE_KEY, Authorization:"Bearer "+CONFIG.SUPABASE_KEY});
 const ERRS = {evento_inexistente:"Este QR no corresponde a ningún evento", fuera_de_horario:"El rollo está cerrado: el QR funciona sólo durante la fiesta",
-  sin_registro:"Volvé a entrar con tu nombre", rollo_terminado:"Ya usaste todas tus fotos", clave_incorrecta:"Clave incorrecta",
+  sin_registro:"Volvé a entrar con tu nombre", rollo_terminado:"Ya usaste todas tus fotos", rollo_del_dia_terminado:"Ya usaste tus fotos de hoy. A las 00:00 se recarga el rollo", clave_incorrecta:"Clave incorrecta",
   fin_antes_inicio:"El fin tiene que ser después del inicio", revelado_muy_pronto:"El revelado está muy cerca del fin de la fiesta (mínimo 4 h, o activá Modo pruebas)", revelado_pasado:"Esa hora de revelado ya pasó. Para revelar ya, usá «Revelar ahora»", sin_revelado:"Este evento no tiene un revelado manual para deshacer", momento_ya_usado:"Ya elegiste tu momento especial en otra foto", ya_revelada:"Esa foto ya se reveló", foto_inexistente:"No encontramos esa foto", mails_sin_configurar:"Los mails todavía no están configurados (falta dominio y Resend). Compartí el link del álbum a mano"};
 async function api(fn, args){
   let res;
@@ -3265,6 +3283,9 @@ let lastRef = 0;
 setInterval(()=>{ let due = false;
   document.querySelectorAll(".cd").forEach(el=>{ if(!el.offsetParent) return; const t = +el.dataset.r; el.textContent = cd(t); if(t <= now()) due = true; });
   if(due){ if(!$("vCouple").hidden && curEv){ if(Date.now() - lastRef > 4000){ lastRef = Date.now(); drawCouple(curEv); } } else if(!LIVE) render(); else if(Date.now() - lastRef > 4000){ lastRef = Date.now(); refresh(); } } }, 1000);
+// viaje: a las 00:00 se recarga el rollo sin tener que recargar la página
+let lastDay = dayKey(Date.now());
+setInterval(()=>{ const k = dayKey(now()); if(k !== lastDay){ lastDay = k; if(isViaje() && guest && guest.id && !$("vCam").hidden){ shown = null; render(); toast(`Nuevo día: tenés ${CONFIG.maxFotos} fotos más`); } } }, 30000);
 /* rollo: cada disparo gira el carrete e imprime el negativo; con la última se rebobina */
 let shown = null, justShot = false;
 function drawRoll(list){
@@ -3289,19 +3310,22 @@ function drawRoll(list){
 const stage = p => p < .4 ? "en el revelador" : p < .8 ? "en el fijador" : "secándose";
 
 function render(){
-  const mine = photos.filter(p=>p.guest_id===guest.id);
+  const mine = myRoll();
   const left = Math.max(0, CONFIG.maxFotos - mine.length);
   $("left").textContent = left;
   $("left").hidden = !left;
   document.querySelector(".shoot").hidden = !left;
   if(!left && mine.length){ const first = mine.reduce((a,b)=>a.ts<b.ts?a:b);
-    $("leftTxt").textContent = `Usaste tus ${CONFIG.maxFotos} fotos. Se empiezan a revelar ${cuando(readyAt(first))}.`; }
+    $("leftTxt").textContent = isViaje()
+      ? (dayKey(now()) !== dayKey(CONFIG.endTs) ? `Usaste tus ${CONFIG.maxFotos} fotos de hoy. A las 00:00 se recarga tu rollo con ${CONFIG.maxFotos} más.` : `Usaste tus ${CONFIG.maxFotos} fotos del último día. Todo el viaje se revela ${cuando(readyAt(first))}.`)
+      : `Usaste tus ${CONFIG.maxFotos} fotos. Se empiezan a revelar ${cuando(readyAt(first))}.`; }
   drawRoll([...mine].sort((a,b)=>a.ts-b.ts));
-  if(left) $("leftTxt").textContent = left===1 ? "Te queda 1. Elegila bien." : "fotos por sacar";
+  if(left) $("leftTxt").textContent = left===1 ? (isViaje() ? "Te queda 1 hoy. Elegila bien." : "Te queda 1. Elegila bien.") : (isViaje() ? `fotos por sacar hoy · día ${tripDay()}` : "fotos por sacar");
   $("rollTxt").classList.toggle("last", left===1); if(left===1) $("left").hidden = true;
   $("shot").disabled = $("snap").disabled = !left;
   $("vid").style.filter = film.pv;
-  $("mine").innerHTML = mine.length ? mine.map(cell).join("") : `<p class="empty muted" style="grid-column:1/-1">Tu primera foto aparece acá.</p>`;
+  const todas = myAll();   // en un viaje, "Mis fotos" muestra todos los días
+  $("mine").innerHTML = todas.length ? todas.map(cell).join("") : `<p class="empty muted" style="grid-column:1/-1">Tu primera foto aparece acá.</p>`;
 
   const ready = photos.filter(isReady), waiting = photos.filter(p=>!isReady(p)).sort((a,b)=>a.ts-b.ts);
   const guests = new Set(photos.map(p=>p.guest_id)).size;
@@ -3409,15 +3433,16 @@ const toggleRoll = () => { const r2 = $("roll2"); if(!r2.classList.contains("don
 
 /* Tocar un negativo: se agranda y, si todavía no marcaste tu momento especial, lo podés asignar */
 function openNeg(id){
-  const mine = photos.filter(p=>p.guest_id===guest.id).sort((a,b)=>a.ts-b.ts), ph = mine.find(p=>p.id===id); if(!ph) return;
-  const n = mine.indexOf(ph) + 1, used = mine.find(p=>p.misionFoto), port = isPortada(), mis = port ? "La portada del álbum" : missionFor(CONFIG.evento);
+  const mine = myAll(), ph = mine.find(p=>p.id===id); if(!ph) return;
+  const dayList = isViaje() ? mine.filter(p=>dayKey(p.ts)===dayKey(ph.ts)) : mine;
+  const n = dayList.indexOf(ph) + 1, used = mine.find(p=>p.misionFoto), port = isPortada(), mis = port ? "La portada del álbum" : missionFor(CONFIG.evento);
   $("negBig").innerHTML = (ph.url ? `<img src="${esc(ph.url)}" alt="Negativo de tu foto ${n}">` : "") + (ph.misionFoto ? `<span class="star">★ ${port ? "Portada" : "Momento especial"}</span>` : "");
-  $("negT").textContent = `FOTO ${n} DE ${CONFIG.maxFotos} · ${hm(new Date(ph.ts))}`;
+  $("negT").textContent = isViaje() ? `${new Date(ph.ts).toLocaleDateString("es",{weekday:"short",day:"numeric",month:"numeric"}).toUpperCase()} · FOTO ${n} DE ${CONFIG.maxFotos} · ${hm(new Date(ph.ts))}` : `FOTO ${n} DE ${CONFIG.maxFotos} · ${hm(new Date(ph.ts))}`;
   $("negWhen").textContent = isReady(ph) ? "Ya se reveló: la ves en el álbum." : `En el cuarto oscuro. Se revela ${cuando(readyAt(ph))}.`;
   let m = "";
   if(mis && !isReady(ph)){
     if(ph.misionFoto) m = `<div class="negmis"><p class="stamp" style="color:var(--acc)">${port ? "Tu portada" : "Tu momento especial"}</p><b>${esc(mis)}</b><p>Esta es la foto que elegiste.</p></div>`;
-    else if(used) m = `<div class="negmis"><p>Tu ${port ? "portada" : "momento especial"} ya es la foto ${mine.indexOf(used)+1}.</p></div>`;
+    else if(used) m = `<div class="negmis"><p>Tu ${port ? "portada" : "momento especial"} ya es ${isViaje() ? `tu foto del ${new Date(used.ts).toLocaleDateString("es",{weekday:"long",day:"numeric"})} a las ${hm(new Date(used.ts))}` : `la foto ${mine.indexOf(used)+1}`}.</p></div>`;
     else m = `<div class="negmis"><p class="stamp" style="color:var(--acc)">${port ? "Tu portada" : "Tu momento especial"}</p><b>${esc(mis)}</b><p>¿Esta foto es ${port ? "la portada" : "tu momento especial"}? Se puede elegir una sola vez.</p><button class="btn" id="negMark" data-pid="${esc(ph.id)}">Sí, es esta foto</button></div>`;
   }
   $("negMis").innerHTML = m;
@@ -3451,10 +3476,10 @@ $("roll2").addEventListener("keydown", e=>{ if(e.key==="Enter" || e.key===" "){ 
 /* Sacar foto -> elegir película -> se abre la cámara */
 let camReady = false;
 $("openSheet").addEventListener("click", ()=>{
-  const last = CONFIG.maxFotos - photos.filter(p=>p.guest_id===guest.id).length === 1;
+  const last = CONFIG.maxFotos - myRoll().length === 1;
   document.querySelector("#sheet .panel").classList.toggle("last", last);
-  $("sheetT").textContent = last ? "Última foto del rollo" : "¿Con qué efecto?";
-  $("sheetSub").textContent = last ? "Te queda 1. Elegila bien: no hay otra." : "Elegí y se abre la cámara. Después de sacar, tocá «Usar foto».";
+  $("sheetT").textContent = last ? (isViaje() ? "Última foto de hoy" : "Última foto del rollo") : "¿Con qué efecto?";
+  $("sheetSub").textContent = last ? (isViaje() ? "Te queda 1 hoy. A las 00:00 se recarga el rollo." : "Te queda 1. Elegila bien: no hay otra.") : "Elegí y se abre la cámara. Después de sacar, tocá «Usar foto».";
   const used = photos.some(p=>p.guest_id===guest.id && p.misionFoto);
   $("misOpt").hidden = used; $("misChk").checked = false; $("misOptTxt").textContent = missionFor(CONFIG.evento);
   $("misOpt").querySelector("span").firstChild.textContent = isPortada() ? "Esta foto es la " : "Esta foto es mi momento especial: ";
@@ -3471,7 +3496,7 @@ $("films").addEventListener("click", e=>{
 });
 function openCam(){
   $("vf").hidden = $("snap").hidden = $("camX").hidden = $("camFilm").hidden = false; $("openSheet").hidden = true;
-  const last = CONFIG.maxFotos - photos.filter(p=>p.guest_id===guest.id).length === 1;
+  const last = CONFIG.maxFotos - myRoll().length === 1;
   $("camFilm").textContent = last ? `Última foto · ${film.name}` : `Efecto: ${film.name}`;
   $("vf").scrollIntoView({behavior:"smooth", block:"center"});
 }
@@ -3505,8 +3530,8 @@ async function onFile(e){
 async function handle(file){
   if(CONFIG.camaraNativa){ try{ shutter(); }catch(e){} const w = $("whiteout"); w.classList.remove("go"); void w.offsetWidth; w.classList.add("go"); }
   if(busy) return;
-  const mine = photos.filter(p=>p.guest_id===guest.id).length;
-  if(mine >= CONFIG.maxFotos){ toast(`Ya usaste tus ${CONFIG.maxFotos} fotos`); return; }
+  const mine = myRoll().length;
+  if(mine >= CONFIG.maxFotos){ toast(isViaje() ? `Ya usaste tus ${CONFIG.maxFotos} fotos de hoy. A las 00:00 tenés más.` : `Ya usaste tus ${CONFIG.maxFotos} fotos`); return; }
   busy = true; $("proc").classList.add("on"); $("procTxt").textContent = "Revelando tu foto…";
   const unstick = setTimeout(()=>{ busy = false; $("proc").classList.remove("on"); }, 60000);   // nunca queda trabada
   try{
@@ -3517,7 +3542,7 @@ async function handle(file){
     const row = {id: Date.now().toString(36)+Math.random().toString(36).slice(2,10), evento:CONFIG.evento, guest_id:guest.id, guest_name:guest.name, mesa:guest.mesa, ts:when.getTime(), velada, lado:guest.lado, mision:missionFor(CONFIG.evento), misionFoto};
     $("procTxt").textContent = "Subiendo al cuarto oscuro…";
     if(LIVE) await Live.add(row, blob); else await Demo.add({...row, blob});
-    const n = photos.filter(p=>p.guest_id===guest.id).length + 1;
+    const n = myRoll().length + 1;
     $("devTxt").textContent = `¡Clic! Foto ${n} de ${CONFIG.maxFotos} · ${stampFull(when)}`;
     $("devSub").textContent = `Está en el cuarto oscuro. Se revela ${cuando(readyAt({ts:when.getTime()}))} y te llega a ${guest.email}.`;
     justShot = true; await Promise.race([refresh(), new Promise(ok=>setTimeout(ok, 8000))]); justShot = false;
@@ -3653,13 +3678,17 @@ const TU_ART = {
 let tuI = 0, tuN = 0;
 function tutoSlides(){
   const n = CONFIG.maxFotos || 5, boda = isBoda();
-  const cuandoRev = CONFIG.modo==="junto" && CONFIG.labTs ? `Todo el rollo se revela junto, <b>${esc(cuando(new Date(CONFIG.labTs)))}</b>.` : `Cada foto se revela <b>${CONFIG.horasRevelado || 3} horas</b> después de sacarla.`;
+  const cuandoRev = isViaje() && CONFIG.labTs ? `Nadie ve nada hasta el final. Todo el viaje se revela junto, <b>${esc(cuando(new Date(CONFIG.labTs)))}</b>.` : CONFIG.modo==="junto" && CONFIG.labTs ? `Todo el rollo se revela junto, <b>${esc(cuando(new Date(CONFIG.labTs)))}</b>.` : `Cada foto se revela <b>${CONFIG.horasRevelado || 3} horas</b> después de sacarla.`;
   return [
-    {art: TU_ART.cam, h: "Esta noche sos el fotógrafo", p: `Tenés una cámara descartable con <b>${n} fotos</b>, como las de antes. No hay segunda toma: pensá bien cada una.`},
+    isViaje()
+      ? {art: TU_ART.cam, h: "En este viaje sos el fotógrafo", p: `Tenés una cámara descartable con <b>${n} fotos por día</b>. Todos los días a las <b>00:00</b> se recarga el rollo. Lo que no uses en el día, se pierde: pensá bien cada una.`}
+      : {art: TU_ART.cam, h: "Esta noche sos el fotógrafo", p: `Tenés una cámara descartable con <b>${n} fotos</b>, como las de antes. No hay segunda toma: pensá bien cada una.`},
     {art: TU_ART.films(FILMS), h: "Elegí el efecto de cada foto", p: "Antes de cada foto elegís cómo sale: <b>Color 90s</b>, <b>Blanco y negro</b> o <b>Instantánea</b>. Cada foto puede tener la suya."},
     {art: TU_ART.neg, h: "No vas a ver lo que sacás", p: "La foto va directo al cuarto oscuro. En tu rollo solo ves el negativo. Nadie la ve hasta que se revele, ni siquiera vos."},
-    {art: TU_ART.star, h: "1 foto especial, no 5", p: `Te toca una consigna secreta, por ejemplo «el brindis». Es para <b>1 sola foto</b>: cuando la saques, la marcás como tu momento especial. <b>Las otras ${n-1} son libres</b>, no tienen que ser del mismo momento.<br><span class="tu-chip">A uno solo le toca la portada del álbum</span>`},
-    {art: TU_ART.heart, h: "Las demás, inspirate", p: `Sacá lo que te emocione: un abrazo, una carcajada, una mirada${boda ? ", los novios cuando nadie mira" : ""}. Lo más natural posible, sin poses. Como antes: fotos para sentir, no para mostrar.`},
+    isViaje()
+      ? {art: TU_ART.star, h: "1 foto especial en todo el viaje", p: `Te toca una consigna secreta, por ejemplo «el atardecer de algún día». Es para <b>1 sola foto de todo el viaje</b>: cuando la saques, la marcás como tu momento especial. <b>Todas las demás son libres.</b><br><span class="tu-chip">A uno solo le toca la portada del álbum</span>`}
+      : {art: TU_ART.star, h: "1 foto especial, no 5", p: `Te toca una consigna secreta, por ejemplo «el brindis». Es para <b>1 sola foto</b>: cuando la saques, la marcás como tu momento especial. <b>Las otras ${n-1} son libres</b>, no tienen que ser del mismo momento.<br><span class="tu-chip">A uno solo le toca la portada del álbum</span>`},
+    {art: TU_ART.heart, h: "Las demás, inspirate", p: isViaje() ? "Sacá lo que te emocione: un paisaje, una risa, el grupo cansado al final del día. Lo más natural posible, sin poses. Como antes: fotos para sentir, no para mostrar." : `Sacá lo que te emocione: un abrazo, una carcajada, una mirada${boda ? ", los novios cuando nadie mira" : ""}. Lo más natural posible, sin poses. Como antes: fotos para sentir, no para mostrar.`},
     {art: TU_ART.clock, h: "Después, se revela todo", p: `${cuandoRev} Te llega a tu mail el <b>álbum completo, con las fotos de todos los invitados</b>, para descargarlas y compartirlas en tus redes.`, last: true}
   ];
 }
@@ -3696,7 +3725,7 @@ const qrSVG = text => { try{ const q = qrcode(0,"M"); q.addData(text); q.make();
 const evLink = ev => `${CONFIG.BASE_URL}#${ev.slug}`, albumLink = ev => `${CONFIG.BASE_URL}#album-${ev.slug}`;
 const adminKey = () => { try{ return sessionStorage.getItem("co_admin") || ""; }catch(e){ return ""; } };
 // QR para imprimir: tarjeta con el código, el nombre del evento y la indicación
-async function qrPNG(text, name, n){
+async function qrPNG(text, name, n, viaje){
   const q = qrcode(0,"M"); q.addData(text); q.make();
   const m = q.getModuleCount(), cell = 20, quiet = 4, size = (m + quiet*2) * cell, W = size + 160, Hh = size + 420;
   const c = document.createElement("canvas"); c.width = W; c.height = Hh; const x = c.getContext("2d");
@@ -3707,7 +3736,7 @@ async function qrPNG(text, name, n){
   x.fillStyle = "#2a0b14";
   for(let r2=0;r2<m;r2++) for(let c2=0;c2<m;c2++) if(q.isDark(r2,c2)) x.fillRect(80 + (c2+quiet)*cell, 130 + (r2+quiet)*cell, cell, cell);
   x.font = '400 64px "DM Serif Display", serif'; x.fillText(name, W/2, 130 + size + 110, W - 80);
-  x.fillStyle = "#7a4b55"; x.font = '34px "DM Sans", sans-serif'; x.fillText(`Escaneá y sacá tus ${n} fotos`, W/2, 130 + size + 175, W - 80);
+  x.fillStyle = "#7a4b55"; x.font = '34px "DM Sans", sans-serif'; x.fillText(viaje ? `Escaneá: ${n} fotos por día` : `Escaneá y sacá tus ${n} fotos`, W/2, 130 + size + 175, W - 80);
   x.fillStyle = "#d9531a"; x.font = '26px "Share Tech Mono", monospace'; x.fillText("Se revelan en el cuarto oscuro", W/2, 130 + size + 230, W - 80);
   return await new Promise(ok=>c.toBlob(ok, "image/png"));
 }
@@ -3758,13 +3787,13 @@ async function drawAdmin(){
     const nF = LIVE ? ev.fotos : ph.length, gs = LIVE ? ev.invitados : new Set(ph.map(r=>r.guest_id)).size;
     return `<article class="ev" data-slug="${esc(ev.slug)}" data-st="${st}">
       <div><span class="chipst ${st}">${lab[st]}</span></div>
-      <h3>${esc(ev.novios)}</h3><p class="meta" style="margin-top:-6px">${(ev.formato||"boda")==="fiesta" ? "Fiesta o evento" : "Boda"}${ev.misiones && ev.misiones.length ? ` · ${ev.misiones.length} momentos especiales` : ""}${ev.grupos && ev.grupos.length ? ` · Grupos: ${ev.grupos.map(g=>esc(g.nombre)).join(", ")}` : ""}</p>
-      <p class="meta">${fmtDay(w.start)} · QR activo de ${hm(w.start)} a ${hm(w.end)}<br>${ev.maxFotos} fotos por invitado · ${(ev.modo||"foto")==="junto" ? `revelado junto: ${fmtDay(new Date(ev.labTs || ev.lab))} ${hm(new Date(ev.labTs || ev.lab))}` : `revelado ${ev.horas} h`}${ev.veladas?" · con veladas":""} · ${nF} fotos de ${gs} ${gs===1?"invitado":"invitados"}</p>
-      <div class="qrcard">${qrSVG(evLink(ev))}<b>${esc(ev.novios)}</b><span>Escaneá y sacá tus ${ev.maxFotos} fotos</span></div>
+      <h3>${esc(ev.novios)}</h3><p class="meta" style="margin-top:-6px">${{fiesta:"Fiesta o evento", viaje:"Viaje"}[ev.formato] || "Boda"}${ev.misiones && ev.misiones.length ? ` · ${ev.misiones.length} momentos especiales` : ""}${ev.grupos && ev.grupos.length ? ` · Grupos: ${ev.grupos.map(g=>esc(g.nombre)).join(", ")}` : ""}</p>
+      <p class="meta">${ev.formato==="viaje" ? `Del ${fmtDay(w.start)} al ${fmtDay(w.end)} · ${Math.round((new Date(w.end.getFullYear(),w.end.getMonth(),w.end.getDate()) - new Date(w.start.getFullYear(),w.start.getMonth(),w.start.getDate()))/864e5)+1} días<br>${ev.maxFotos} fotos por día, por viajero · ` : `${fmtDay(w.start)} · QR activo de ${hm(w.start)} a ${hm(w.end)}<br>${ev.maxFotos} fotos por invitado · `}${(ev.modo||"foto")==="junto" ? `revelado junto: ${fmtDay(new Date(ev.labTs || ev.lab))} ${hm(new Date(ev.labTs || ev.lab))}` : `revelado ${ev.horas} h`}${ev.veladas?" · con veladas":""} · ${nF} fotos de ${gs} ${gs===1?"invitado":"invitados"}</p>
+      <div class="qrcard">${qrSVG(evLink(ev))}<b>${esc(ev.novios)}</b><span>${ev.formato==="viaje" ? `Escaneá: ${ev.maxFotos} fotos por día` : `Escaneá y sacá tus ${ev.maxFotos} fotos`}</span></div>
       <div class="acts">
         <a class="btn" href="#${esc(ev.slug)}">Ver como invitado</a>
         <a class="btn ghost" href="#album-${esc(ev.slug)}">${(ev.formato||"boda")==="fiesta" ? "Álbum del evento" : "Álbum novios"}</a>
-        <button class="btn ghost" data-png="${esc(ev.slug)}" data-name="${esc(ev.novios)}" data-n="${ev.maxFotos}">Descargar QR</button>
+        <button class="btn ghost" data-png="${esc(ev.slug)}" data-name="${esc(ev.novios)}" data-n="${ev.maxFotos}"${ev.formato==="viaje" ? ' data-viaje="1"' : ""}>Descargar QR</button>
         <button class="btn ghost" data-copy="${esc(evLink(ev))}">Copiar link QR</button>
         <button class="btn ghost" data-copy="${esc(albumLink(ev))}">Copiar link álbum</button>
         <button class="btn ghost" data-edit="${esc(ev.slug)}" style="grid-column:1/-1">Editar evento</button>
@@ -3887,7 +3916,8 @@ function checkTimes(){
 function autoLab(){
   if(labTouched) return;
   const ini = dmyToIso($("fFecha").value), {minLab} = formTimes(); if(!ini) return;
-  let d = new Date(`${addDaysIso(ini,1)}T12:00:00`);
+  const base = $("fFmt").value==="viaje" ? (dmyToIso($("fFechaFin").value) || ini) : ini;   // viaje: al día siguiente de la vuelta
+  let d = new Date(`${addDaysIso(base,1)}T12:00:00`);
   const piso = new Date(Math.max(minLab ? minLab.getTime() : 0, Date.now() + 5*60e3));
   if(d < piso){ d = new Date(piso); if(d.getMinutes()%30 || d.getSeconds()){ d.setMinutes(d.getMinutes() + 30 - d.getMinutes()%30, 0, 0); } }
   const [i,h] = isoHm(d); $("fLabD").value = isoToDmy(i); $("fLabH").value = h;
@@ -3895,7 +3925,7 @@ function autoLab(){
 $("fFechaFin").addEventListener("input", ()=>{ finTouched = true; });
 ["fLabD","fLabH"].forEach(id=>$(id).addEventListener("input", ()=>{ labTouched = true; }));
 $("fFecha").addEventListener("input", ()=>{ const iso = dmyToIso($("fFecha").value); if(!iso) return;
-  if(!finTouched) $("fFechaFin").value = isoToDmy(addDaysIso(iso, 1)); });
+  if(!finTouched) $("fFechaFin").value = isoToDmy(addDaysIso(iso, $("fFmt").value==="viaje" ? 6 : 1)); });
 // si la fecha de fin queda antes que la de inicio, se corrige sola al día de inicio
 $("fFechaFin").addEventListener("blur", ()=>{ const a = dmyToIso($("fFecha").value), b = dmyToIso($("fFechaFin").value);
   if(a && b && b < a){ $("fFechaFin").value = isoToDmy(a); toast("La fiesta no puede terminar antes de empezar"); } autoLab(); checkTimes(); });
@@ -3931,7 +3961,7 @@ const syncGrpBox = () => { $("grpBox").hidden = $("fFmt").value !== "fiesta"; dr
 
 /* Momentos especiales del evento: los del formato (tildables y editables) + los propios */
 let moms = [];   // {t, on, propio}
-function baseMoms(){ return $("fFmt").value==="boda" ? MISIONES : MISIONES_FIESTA; }
+function baseMoms(){ const f = $("fFmt").value; return f==="boda" ? MISIONES : f==="viaje" ? MISIONES_VIAJE : MISIONES_FIESTA; }
 function resetMoms(){ const propios = moms.filter(m=>m.propio); moms = [...baseMoms().map(t=>({t, on:true})), ...propios]; drawMoms(); }
 function drawMoms(){
   $("momList").innerHTML = moms.map((m,i)=>`<div class="mom${m.on?"":" off"}"><input type="checkbox" data-mi="${i}"${m.on?" checked":""} aria-label="Usar este momento"><input class="momt" data-mt="${i}" value="${esc(m.t)}" maxlength="100" aria-label="Momento especial">${m.propio?`<em>propio</em><button type="button" class="x" data-mx="${i}" aria-label="Quitar">×</button>`:""}</div>`).join("");
@@ -3948,9 +3978,17 @@ $("momAddBtn").addEventListener("click", addMom);
 $("momNew").addEventListener("keydown", e=>{ if(e.key==="Enter"){ e.preventDefault(); addMom(); } });
 $("momAll").addEventListener("click", ()=>{ moms.forEach(m=>m.on=true); drawMoms(); });
 $("momNone").addEventListener("click", ()=>{ moms.forEach(m=>m.on=false); drawMoms(); });
-const fmtLabels = () => { const b = $("fFmt").value==="boda";
-  $("fNovL").textContent = b ? "Novios" : "Nombre del evento"; $("fNov").placeholder = b ? "Lucía & Tomás" : "Cumple 40 de Caro · Fin de año Empresa X"; };
-$("fFmt").addEventListener("change", ()=>{ resetMoms(); syncGrpBox(); fmtLabels(); });
+const fmtLabels = () => { const f = $("fFmt").value, b = f==="boda", v = f==="viaje";
+  $("fNovL").textContent = b ? "Novios" : v ? "Nombre del viaje" : "Nombre del evento";
+  $("fNov").placeholder = b ? "Lucía & Tomás" : v ? "California 2026 · Egresados Bariloche" : "Cumple 40 de Caro · Fin de año Empresa X";
+  $("fMaxL").textContent = v ? "Fotos por día, por viajero" : "Fotos por invitado";
+  $("viajeNote").hidden = !v; $("fModoL").hidden = $("fModo").hidden = v;
+  if(v){ $("fModo").value = "junto"; syncModo(); } };
+$("fFmt").addEventListener("change", ()=>{ resetMoms(); syncGrpBox(); fmtLabels();
+  if($("fFmt").value==="viaje" && !editSlug){   // un viaje dura todo el día: de 00:00 del primero a 23:59 del último
+    const a = dmyToIso($("fFecha").value); $("fIni").value = "00:00"; $("fFin").value = "23:59";
+    if(a && !finTouched) $("fFechaFin").value = isoToDmy(addDaysIso(a, 6));
+    autoLab(); checkTimes(); } });
 const syncModo = () => { const j = $("fModo").value==="junto"; $("wHrs").hidden = j; $("wLab").hidden = !j; };
 $("fModo").addEventListener("change", ()=>{ syncModo(); checkTimes(); });
 
@@ -4034,7 +4072,7 @@ $("evList").addEventListener("submit", async e=>{
 });
 $("evList").addEventListener("click", async e=>{
   const q = e.target.closest("[data-png]");
-  if(q){ const blob = await qrPNG(`${CONFIG.BASE_URL}#${q.dataset.png}`, q.dataset.name, q.dataset.n);
+  if(q){ const blob = await qrPNG(`${CONFIG.BASE_URL}#${q.dataset.png}`, q.dataset.name, q.dataset.n, q.dataset.viaje);
     if(await saveFile(`QR_${clean(q.dataset.name)}.png`, blob)) toast("QR descargado: listo para imprimir"); return; }
   const rv = e.target.closest("[data-rev]");
   if(rv){ const f = document.querySelector(`[data-revf="${rv.dataset.rev}"]`); f.hidden = false; rv.hidden = true; f.querySelector("input").focus(); return; }
@@ -4068,7 +4106,7 @@ function paintMission(){
     return; }
   $("misNote").textContent = done
     ? (store("misid-" + CONFIG.evento)===done.id ? `Momento especial cumplido: tu foto de las ${hm(new Date(done.ts))} va a salir marcada como momento especial en el álbum.` : `Momento especial cumplido: tu foto de las ${hm(new Date(done.ts))} sale con el momento impreso y tu nombre.`)
-    : `Es para 1 sola de tus ${CONFIG.maxFotos} fotos. Las otras ${CONFIG.maxFotos-1}, libres: lo que te emocione. Cuando saques esta, marcala al elegir el efecto.`;
+    : isViaje() ? `Es para 1 sola foto de todo el viaje. Las demás, libres: lo que te emocione. Cuando saques esta, marcala al elegir el efecto.` : `Es para 1 sola de tus ${CONFIG.maxFotos} fotos. Las otras ${CONFIG.maxFotos-1}, libres: lo que te emocione. Cuando saques esta, marcala al elegir el efecto.`;
 }
 /* ===== Fotos especiales: llevan su etiqueta, pero siguen en orden de hora ===== */
 function specials(p){
